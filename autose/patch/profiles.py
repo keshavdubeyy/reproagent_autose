@@ -45,6 +45,8 @@ class Profile:
     repro: bool = True          # add the reproduction stage's kept tests (repro.json) to the checks
     enforce: bool = False       # tool mode: enforce the fix invariants of ADR 0014 (a stated root cause
                                 # before editing, proportionate edits, no submit before a confirmed fix)
+    verdict4: bool = False      # tool mode: judge checks with check.verdict (confirmed / partial / inconclusive /
+                                # not fixed over the lines that can judge a fix) and say so in the feedback
 
 
 PROFILES = {

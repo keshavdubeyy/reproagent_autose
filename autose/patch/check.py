@@ -289,6 +289,29 @@ def verdict(c: dict | None, excluded: dict[int, str] | None = None) -> str:
     return "confirmed" if gone == len(judging) else "partial" if gone else "not_fixed"
 
 
+def verdict_score(c: dict | None, excluded: dict[int, str] | None = None) -> tuple:
+    """Higher is better, for the four-state fixer: confirmed, then partial, inconclusive, not fixed; within a state,
+    fewer regressions and broken lines, then more judging lines fixed, then score()'s looser evidence."""
+    if not c:
+        return (0,)
+    excluded = excluded or {}
+    v = verdict(c, excluded)
+    fixed = sum(1 for r in c["rows"] if r.get("was_bug") and r["i"] not in excluded and r.get("bug_gone"))
+    return (1, {"confirmed": 3, "partial": 2, "inconclusive": 1, "not_fixed": 0}[v], -len(c["regressions"]), -c["broke"],
+            fixed) + score(c)[3:]
+
+
+def excluded_note(excluded: dict[int, str], statements: list[str]) -> str:
+    """Tell the fixer which lines of the report's example cannot judge its fix, and why."""
+    if not excluded:
+        return ""
+    why = {"environment": "fails on an environment problem before reaching the code",
+           "unreached": "never runs the code you may edit"}
+    lines = [f"- `{statements[i].strip().splitlines()[-1][:100]}`: {why.get(r, r)}"
+             for i, r in sorted(excluded.items()) if i < len(statements)]
+    return "\nThese lines cannot tell whether your fix works, so they do not count:\n" + "\n".join(lines)
+
+
 def strict_score(c: dict | None) -> tuple:
     """Higher is better, for the enforcing mode: a confirmed fix first, then score()'s order with the
     share of bug lines fixed ahead of the looser evidence, so a later, worse attempt never wins."""

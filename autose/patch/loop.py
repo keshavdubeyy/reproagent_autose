@@ -393,6 +393,7 @@ def summarise(job: Job, attempts: list, best, steps: list, llm, t0: float) -> di
             "tests_before": len(job.tests_before.get("tests", {})), "best": best,
             "verified": bool(chosen and chosen.get("score") and check.good_enough(chosen.get("check"))),
             "confirmed": bool(chosen and check.confirmed(chosen.get("check"))),
+            **({"verdict": chosen.get("verdict") if chosen else None} if job.prof.verdict4 else {}),
             "evidence_lines": job.evidence, "tests_frozen": job.frozen,
             **({"enforcement": job.enforcement} if job.prof.enforce else {}),
             **({"trajectory": job.trajectory} if job.trajectory else {}),

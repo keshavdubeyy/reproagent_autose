@@ -129,6 +129,14 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
     attempts: list[dict] = []
     best, nudges, checked_diff, done = None, 0, None, False
     rank = check.strict_score if enforce else check.score
+    # four-state verdict (Experiment 1, docs/check-repair-experiment-1.md): only the bug lines that can judge a
+    # fix count; with none left, the check cannot tell and a submit is not refused
+    excl = job.exclusions() if prof.verdict4 else {}
+    judging = [i for i in check.failing_statements(job.before, job.exp, job.obs)[0] if i not in excl] \
+        if prof.verdict4 else []
+    if prof.verdict4:
+        rank = lambda c: check.verdict_score(c, excl)
+        job.log(f"  verdict4: {len(judging)} judging bug line(s), excluded {excl or 'none'}")
     stats = job.enforcement
     if enforce:
         stats.update({"causes": [], "edits_refused_no_cause": 0, "large_edits_refused": 0, "large_edits_justified": [],
@@ -156,6 +164,23 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
         job.log(f"  check {att['n']} (turn {step}): {check_line(c)}")
         if best is None or rank(c) > rank(attempts[best].get("check_full")):
             best = att["n"]
+        if prof.verdict4:
+            v = att["verdict"] = check.verdict(c, excl)
+            job.log(f"    verdict: {v}")
+            fb = check.feedback(c, job.stmts, job.exp, ws.text, job.files) + check.excluded_note(excl, job.stmts)
+            if v == "confirmed":
+                done = True
+                stats["confirmed_at_check"] = att["n"]
+                return prompts.VERDICT_CONFIRMED.format(feedback=fb)
+            new, note = job.page_faults(c, dict(ws.files))
+            att["paged_in"] = [e["id"] for e in new]
+            more = note + ("\nUse view_code to read it." if new else "")
+            fixed = sum(1 for r in c["rows"] if r.get("was_bug") and r["i"] not in excl and r.get("bug_gone"))
+            if v == "partial":
+                return prompts.VERDICT_PARTIAL.format(feedback=fb, fixed=fixed, total=len(judging)) + more
+            if v == "inconclusive":
+                return prompts.VERDICT_INCONCLUSIVE.format(feedback=fb) + more
+            return prompts.VERDICT_NOT_FIXED.format(feedback=fb) + more
         if (check.confirmed(c) or (not job.evidence and check.good_enough(c))) if enforce else check.good_enough(c):
             done = True
             if enforce and check.confirmed(c):
@@ -173,7 +198,10 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
             return run_check(step)
         if name == "submit":
             out = run_check(step) if ws.diff() and ws.diff() != checked_diff else ""
-            if enforce and not done and job.evidence and step < prof.tool_steps - 1:
+            # refused while a judging line could still confirm the fix and turns remain; with verdict4 a bug whose
+            # check cannot tell (no judging line) may be submitted once it has been checked
+            can_confirm = bool(judging) if prof.verdict4 else bool(job.evidence)
+            if enforce and not done and can_confirm and step < prof.tool_steps - 1:
                 # not confirmed: the submit is refused while turns remain (ADR 0014)
                 stats["submits_refused"] += 1
                 last = attempts[-1].get("check_full") if attempts and ws.diff() else None

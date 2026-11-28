@@ -90,6 +90,25 @@ SUBMIT_REFUSED = """Not submitted: the fix is not confirmed yet ({state}). Every
 bug must pass and nothing else may break. Read the last check, state a new cause if yours was wrong,
 change the code and run_check again. When the turns run out, your best checked version is kept."""
 
+# four-state verdict after run_check (profile.verdict4; docs/check-repair-experiment-1.md)
+VERDICT_CONFIRMED = """FIXED: every line that showed the bug now works and nothing else broke.
+{feedback}
+Call submit."""
+
+VERDICT_PARTIAL = """PARTLY FIXED: {fixed} of the {total} lines that showed the bug now work, and nothing else broke.
+{feedback}
+You are close: keep this change and fix what is still wrong (do not start over elsewhere), then run_check again."""
+
+VERDICT_INCONCLUSIVE = """CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this
+check cannot judge it. Nothing else broke.
+{feedback}
+Rely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise
+improve it and run_check again."""
+
+VERDICT_NOT_FIXED = """NOT FIXED: {feedback}
+This change does not remove the bug. Read what still fails, then try a different change (state a new cause if
+yours was wrong), and run_check again."""
+
 LARGE_EDIT = """Error: nothing was changed. This edit changes {n} of the {total} lines of {function},
 more than the cause you stated seems to need:
   {cause}

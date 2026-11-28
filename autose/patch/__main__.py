@@ -46,6 +46,8 @@ def main() -> int:
     ap.add_argument("--skip-existing", action="store_true")
     ap.add_argument("--enforce", action="store_true", default=None,
                     help="tool mode: enforce a stated root cause, proportionate edits and a confirmed fix before submit (ADR 0014)")
+    ap.add_argument("--verdict4", action="store_true", default=None,
+                    help="tool mode: four-state verdict over the lines that can judge a fix (docs/check-repair-experiment-1.md)")
     ap.add_argument("--out", help="write <out>/<id>/patch.diff and patch_report.json, and read repro.json from there "
                     "first, instead of workspaces/<id>/ (the other inputs still come from workspaces)")
     ap.add_argument("--plan", action="store_true", default=None,
@@ -53,7 +55,7 @@ def main() -> int:
     a = ap.parse_args()
     prof = for_model(a.model, a.profile, num_ctx=a.num_ctx, max_attempts=a.max_attempts, plan=a.plan,
                     edit_mode=a.mode, fix_rules=a.fix_rules, candidates=a.candidates, line_hints=a.line_hints,
-                    repro=a.repro, enforce=a.enforce)
+                    repro=a.repro, enforce=a.enforce, verdict4=a.verdict4)
     print(f"profile {prof.name}: {prof}", flush=True)
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
     ids = list(a.instance or []) + sorted(i for i, b in bugs.items() if a.repo and b["repo"] in a.repo)
