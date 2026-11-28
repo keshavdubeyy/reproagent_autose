@@ -31,6 +31,9 @@ def main() -> int:
     ap.add_argument("--skip-existing", action="store_true")
     ap.add_argument("--validate", action="store_true",
                     help="also reject tests unrelated to the located code and ask for replacements (ADR 0014)")
+    ap.add_argument("--strict", action="store_true",
+                    help="stricter tests: only the report's values, values shown on failure, a failure like the reported one "
+                         "(autose/repro/strict.py; implies --validate)")
     ap.add_argument("--out", help="write <out>/<id>/repro.json instead of workspaces/<id>/ (inputs still from workspaces)")
     a = ap.parse_args()
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
@@ -54,7 +57,8 @@ def main() -> int:
         print(f"{iid}:", flush=True)
         try:
             res = reproduce(bugs[iid]["repo"], bugs[iid]["bug_report"], agent, index, PUBLIC / "code" / iid, llm,
-                            trace, a.tests, log=lambda m: print(m, flush=True), validate=a.validate)
+                            trace, a.tests, log=lambda m: print(m, flush=True), validate=a.validate,
+                            strict=a.strict)
         except Exception as e:
             res = {"status": "error", "error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc(),
                    "kept": [], "rejected": []}

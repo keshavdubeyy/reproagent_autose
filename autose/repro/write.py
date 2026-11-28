@@ -135,14 +135,56 @@ def relevance(repo: str, snapshot: Path, kept: list[dict], agent: dict, index: d
 
 def _reason(why: str) -> str:
     for key in ("passes on the buggy code", "broken test", "fails in the test's own code", "fails without running",
-                "did not run", "duplicate"):
+                "did not run", "duplicate", "weak check", "asserts a value the report does not state",
+                "fails, but not the way the report describes"):
         if why.startswith(key):
             return key
     return "other"
 
 
+STRICT_SYSTEM = """You write small reproduction tests for a bug report, in Python 3.9. You do not fix
+the bug. A test must FAIL on the buggy code exactly the way the report describes, and pass once the bug is
+fixed. Rules:
+- Use only the public API used in the report; import what you use in each test.
+- Assert only values the report itself states as correct (copy them exactly). Never compute an expected
+  value yourself, and never test other inputs whose correct result the report does not give.
+- If the report shows an error being raised, a test may simply run the report's code that raises it, with
+  no assert: it fails while the error is raised and passes once it is not.
+- No weak checks: no `is not None`, `isinstance`, `hasattr`, `in` membership or bare truthiness.
+- No pytest, no fixtures, no prints, no files, no network; each test runs on its own.
+Answer in JSON: tests, a list of {name, kind, code}; kind is "report"."""
+
+STRICT_REPLACE = """Some tests were rejected:
+{why}
+{kept}Write {n} new tests to replace them, following the rules: assert only values the report states,
+or run the report's code that raises the reported error. Each must fail on the buggy code the way the report
+describes."""
+
+
+def strict_filter(tests: list[dict], report: str, observed: str) -> tuple[list[dict], list[dict]]:
+    """(kept, rejected) among tests that passed the gate: a kept test fails as the report describes (strict.symptom)
+    and asserts nothing the report does not state and nothing weak (strict.kinds)."""
+    from autose.repro.strict import kinds, symptom
+    kept, rejected = [], []
+    for t in tests:
+        ks = kinds(t["code"], report)
+        sym = symptom({"error": t.get("before", ""), "frames": t.get("frame_files")}, observed, report)
+        if "weak" in ks:
+            rejected.append(t | {"why": "weak check (is not None, isinstance, membership): it would pass wrong fixes"})
+        elif "invented_value" in ks:
+            rejected.append(t | {"why": "asserts a value the report does not state: write only the report's values"})
+        elif sym is None:
+            rejected.append(t | {"why": f"fails, but not the way the report describes: {t.get('before', '')[:100]}"})
+        else:
+            kept.append(t | {"symptom": sym, "assert_kinds": ks})
+    return kept, rejected
+
+
 def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapshot: Path, llm,
-              trace: dict | None = None, n_tests: int = 4, log=print, validate: bool = False) -> dict:
+              trace: dict | None = None, n_tests: int = 4, log=print, validate: bool = False,
+              strict: bool = False) -> dict:
+    """strict (implies validate): the stricter writer and filter of autose/repro/strict.py."""
+    validate = validate or strict
     t0 = time.time()
     snapshot = Path(snapshot)
     stmts = (trace or {}).get("code") or []
@@ -161,10 +203,14 @@ def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapsh
     pre = REPOS.get(repo, {}).get("preamble") or []
     if pre:
         context += "Already defined before each test: " + "; ".join(pre)[:300] + "\n\n"
-    messages = [{"role": "system", "content": SYSTEM},
-                {"role": "user", "content": TASK.format(report=report_text(original_report),
-                                                       code="\n".join(stmts)[:1500] or "(none)",
-                                                       context=context, n=n_tests)}]
+    task = TASK.format(report=report_text(original_report), code="\n".join(stmts)[:1500] or "(none)",
+                       context=context, n=n_tests)
+    if strict:
+        task = task.rsplit("Write ", 1)[0] + f"Write {n_tests} tests of kind \"report\"."
+    messages = [{"role": "system", "content": STRICT_SYSTEM if strict else SYSTEM},
+                {"role": "user", "content": task}]
+    from autose.patch.loop import expectation
+    observed = expectation(original_report, {})[1]
     temperature = getattr(llm, "temperature", 0.0)
     kept, rejected, rounds = [], [], 0
     report = report_text(original_report)
@@ -178,8 +224,14 @@ def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapsh
             tests = []
         tests = [{"name": str(t.get("name", f"t{i}"))[:60], "kind": t.get("kind", "report"), "code": t["code"]}
                  for i, t in enumerate(tests[:MAX_TESTS])]
+        if strict:   # every assert reports its values when it fails: the symptom check and the fixer read them
+            from autose.repro.strict import with_values
+            tests = [t | {"code": with_values(t["code"])} for t in tests]
         run = check.report_run(repo, snapshot, [t["code"] for t in tests]) if tests else {"statements": []}
         k, r = gate(run, tests)
+        if strict:
+            k, off = strict_filter(k, report, observed)
+            r += off
         if validate:
             k, unrelated = relevance(repo, snapshot, k, agent, index, report)
             r += unrelated
@@ -206,7 +258,9 @@ def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapsh
         why = "\n".join(f"- {x['name']}: {x['why']}" for x in r[:5]) or "- the answer had no tests"
         if validate and kept:
             have = "These tests were kept (do not repeat them):\n" + "\n".join(f"- {x['name']}" for x in kept) + "\n"
-            follow = REPLACE.format(why=why, kept=have, n=max(2, n_tests - len(kept)))
+            follow = (STRICT_REPLACE if strict else REPLACE).format(why=why, kept=have, n=max(2, n_tests - len(kept)))
+        elif strict:
+            follow = STRICT_REPLACE.format(why=why, kept="", n=n_tests)
         else:
             follow = RETRY.format(why=why, n=n_tests)
         messages = messages + [{"role": "assistant", "content": answer}, {"role": "user", "content": follow}]
@@ -215,6 +269,7 @@ def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapsh
     extra = {}
     if validate:
         import collections
-        extra = {"validated": True, "rejected_by_reason": dict(collections.Counter(_reason(x["why"]) for x in rejected))}
+        extra = {"validated": True, "strict": strict,
+                 "rejected_by_reason": dict(collections.Counter(_reason(x["why"]) for x in rejected))}
     return {"status": "ok" if kept else "none_kept", "kept": kept, "rejected": rejected, "rounds": rounds, **extra,
             "usage": dict(getattr(llm, "usage", {})), "seconds": round(time.time() - t0, 1)}
