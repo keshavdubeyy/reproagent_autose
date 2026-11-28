@@ -218,6 +218,7 @@ class Job:
     evidence: int = 0                              # lines that show the bug on the original code
     frozen: list = field(default_factory=list)     # fingerprints of the reproduction tests used (ADR 0014)
     enforcement: dict = field(default_factory=dict)  # what the enforcing tool mode refused or recorded
+    trajectory: dict = field(default_factory=dict)   # tool mode: every turn, its tool calls and their outcome
     _suspects: object = None
 
     def original(self, f: str) -> str:
@@ -382,6 +383,7 @@ def summarise(job: Job, attempts: list, best, steps: list, llm, t0: float) -> di
             "confirmed": bool(chosen and check.confirmed(chosen.get("check"))),
             "evidence_lines": job.evidence, "tests_frozen": job.frozen,
             **({"enforcement": job.enforcement} if job.prof.enforce else {}),
+            **({"trajectory": job.trajectory} if job.trajectory else {}),
             "diff": chosen["diff"] if chosen else "", "attempts": attempts, "usage": dict(llm.usage),
             "seconds": round(time.time() - t0, 1)}
 

@@ -40,6 +40,8 @@ LARGE_EDIT_SHARE = 0.5
 LARGE_EDIT_LINES = 6
 SMALL_FUNCTION = 8
 MIN_CAUSE_CHARS = 20
+TRACE_ARG_CHARS = 4000   # trajectory record: tool arguments and results kept per call
+TRACE_OUT_CHARS = 4000
 
 
 def changed_lines(old: str, new: str) -> int:
@@ -238,32 +240,95 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
             return f"Done: {trial.log[-1]}." + (f" The function now reads:\n{shown[:1200]}" if shown else "")
         return f"Unknown tool {name!r}."
 
+    # trajectory (observability only: nothing below changes what the model sees or what is kept)
+    turns: list[dict] = []
+    viewed: set = set()
+    shown_ids = {t["id"] for t in job.targets}          # code already in the task prompt
+    stop = "budget"
+
+    def traced(c: dict, step: int) -> tuple[str, dict]:
+        """Run one tool call and describe what it did, from the state before and after it."""
+        name, fn = c.get("name", ""), _arg(c, "function")
+        files0, n_att, n_cause, best0 = dict(ws.files), len(attempts), len(causes), best
+        refused0 = {k: stats.get(k, 0) for k in ("edits_refused_no_cause", "large_edits_refused", "submits_refused")}
+        out = execute(c, step)
+        rec = {"tool": name, "args": {k: (v if isinstance(v, str) else json.dumps(v))[:TRACE_ARG_CHARS]
+                                      for k, v in (c.get("arguments") or {}).items()},
+               "result": out[:TRACE_OUT_CHARS], "code_changed": ws.files != files0}
+        if len(attempts) > n_att:
+            a = attempts[-1]
+            cf = a.get("check_full") or {}
+            rec["check"] = {"n": a["n"], "became_best": best == a["n"] and best0 != a["n"],
+                            "bug_rows_fixed": cf.get("bug_rows_fixed"), "bug_rows": cf.get("bug_rows"),
+                            "regressions": len(cf.get("regressions") or []), "broke": cf.get("broke"),
+                            "confirmed": check.confirmed(cf), "paged_in": a.get("paged_in", [])}
+        refused = [k for k, v in refused0.items() if stats.get(k, 0) > v]
+        if name == "view_code":
+            t = find(fn)
+            key = (fn, code_block(ws.text, t)[0]) if t else None
+            outcome = "view_unknown" if t is None else "view_repeat" if key in viewed else \
+                "view_in_prompt" if t["id"] in shown_ids and t["file"] not in ws.files else "view"
+            if key:
+                viewed.add(key)
+        elif name == "state_cause":
+            outcome = "cause_recorded" if len(causes) > n_cause else "cause_rejected"
+            if len(causes) > n_cause and n_cause and causes[-1]["cause"] == causes[-2]["cause"]:
+                outcome = "cause_repeat"
+        elif name in ("replace", "write_function"):
+            outcome = ("edit_applied" if rec["code_changed"] else "edit_refused_no_cause" if refused[:1] == ["edits_refused_no_cause"]
+                       else "edit_refused_large" if "large_edits_refused" in refused
+                       else "edit_noop" if out.startswith("That edit changes nothing") else "edit_error")
+        elif name == "run_check":
+            outcome = "check_ran" if "check" in rec else "check_nothing_new" if out.startswith("Nothing changed") \
+                else "check_no_change_yet"
+        elif name == "submit":
+            outcome = "submit_refused" if "submits_refused" in refused else "submitted"
+        else:
+            outcome = "unknown_tool"
+        rec["outcome"] = outcome
+        return out, rec
+
     for step in range(prof.tool_steps):
         if enforce:
             stats["turns_used"] = step + 1
+        u0 = dict(getattr(llm, "usage", {}) or {})
         r = llm.chat(evict(messages, budget), tools=tool_specs(job.allowed, enforce), max_tokens=prof.answer_tokens)
+        u1 = getattr(llm, "usage", {}) or {}
         calls = r.get("tool_calls") or []
+        turn = {"turn": step, "content": (r.get("content") or "")[:TRACE_OUT_CHARS],
+                "prompt_tokens": r.get("prompt_tokens"),
+                "output_tokens": u1.get("output_tokens", 0) - u0.get("output_tokens", 0),
+                "seconds": round(u1.get("seconds", 0) - u0.get("seconds", 0), 1),
+                "context_shrunk": u1.get("shrunk", 0) > u0.get("shrunk", 0),
+                "calls": [], "calls_dropped": max(0, len(calls) - 3)}
+        turns.append(turn)
         msg = {"role": "assistant", "content": r.get("content", "")}
         if calls:
             msg["tool_calls"] = [{"function": {"name": c["name"], "arguments": c.get("arguments") or {}}} for c in calls]
         messages.append(msg)
         if not calls:
             nudges += 1
+            turn["nudged"] = True
             if nudges >= MAX_NUDGES:
                 job.log(f"  turn {step}: no tool call {nudges} times in a row, stopping")
+                stop = "no_tool_calls"
                 break
             messages.append({"role": "user", "content": prompts.TOOL_NUDGE})
             continue
         nudges = 0
         for c in calls[:3]:
-            out = execute(c, step)
+            out, rec = traced(c, step)
+            turn["calls"].append(rec)
             messages.append({"role": "tool", "content": out[:TOOL_OUT_CHARS], "tool_name": c.get("name", "")})
             if done:
                 break
         if done:
+            stop = "submitted" if turn["calls"][-1]["tool"] == "submit" else "fixed_at_check"
             break
     if ws.diff() and ws.diff() != checked_diff:   # edits made but never checked: check them now
         run_check(prof.tool_steps)
+        job.trajectory["checked_after_loop"] = True
     if enforce:
         stats["budget_exhausted"] = not done and stats["turns_used"] >= prof.tool_steps
+    job.trajectory.update({"turns": turns, "stop": stop, "tool_steps": prof.tool_steps})
     return attempts, best
