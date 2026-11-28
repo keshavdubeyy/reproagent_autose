@@ -25,7 +25,21 @@ and, for the whole bug:
 
   python -m autose.evaluation.check_eval [--ids ...] [--repro-from runs/<run>/out] [--label gold_v2]
 Reads public/bug_reports.json, public/code/<id>, workspaces/<id>/{agent_report,repository_index,trace}.json and
-<repro-from>/<id>/repro.json (default workspaces); writes results/check_eval.json (no patch text).
+<repro-from>/<id>/repro.json (default workspaces); writes results/check_eval.json "runs" (no patch text).
+
+Second experiment, --mode agreement: does the check's verdict on the fixer's REAL patches agree with the
+official hidden-test verdict (results/layer4_eval.json, read only)? For every graded patch of the given labels:
+  check verdict    what the run itself accepted: check.confirmed when it ran with enforce, else verified
+                   (check.good_enough), as recorded in its patch_report.json
+  official         resolved by the hidden tests (layer4_eval)
+  outcome          tp (both say fixed), fp (check says fixed, officially not), fn, tn
+A patch counts only when its provenance holds: its grading record runs/layer4/<label>/<id>/report.json
+exists and the patch file has not changed since it was graded. Everything else is listed as skipped with the
+reason (no patch report, empty patch, no official verdict, grading record missing, patch changed after
+grading); nothing is silently counted as a failure.
+
+  python -m autose.evaluation.check_eval --mode agreement [--labels l4_qwen3_14b l4_qwen3_14b_v2]
+writes results/check_eval.json "agreement" (patch hashes and verdicts, no patch text).
 """
 from __future__ import annotations
 
@@ -116,13 +130,75 @@ def summarise(results: dict, located: set) -> dict:
             "bugs_by_reason": dict(bugs_by_reason.most_common()), "confirmed_ids": sorted(conf)}
 
 
+GRADING = Path("runs/layer4")      # layer4_eval's per-patch grading records
+
+
+def patch_verdict(label: str, run: dict, iid: str, official: dict, grading: Path = GRADING) -> dict:
+    """One graded patch: its hash, the check's verdict and the official one, or why it cannot be counted."""
+    rec = {"label": label, "instance_id": iid}
+    src = Path(run.get("patches") or "workspaces") / iid
+    if official.get("empty"):
+        return rec | {"skipped": "empty patch"}
+    if official.get("resolved") is None:
+        return rec | {"skipped": "no official verdict"}
+    rp, diff = src / "patch_report.json", src / "patch.diff"
+    if not rp.exists() or not diff.exists():
+        return rec | {"skipped": "no patch report"}
+    graded = grading / label / iid / "report.json"
+    if not graded.exists():
+        return rec | {"skipped": "grading record missing (provenance cannot be checked)"}
+    if diff.stat().st_mtime > graded.stat().st_mtime:
+        return rec | {"skipped": "patch changed after it was graded"}
+    rep = json.loads(rp.read_text(encoding="utf-8"))
+    rule = "confirmed" if rep.get("enforcement") is not None else "verified"
+    says = rep.get(rule)
+    if says is None:
+        return rec | {"skipped": f"patch report has no '{rule}' verdict"}
+    import hashlib
+    ok = bool(official["resolved"])
+    return rec | {"patch_sha1": hashlib.sha1(diff.read_bytes()).hexdigest()[:16], "check_rule": rule,
+                  "check_says_fixed": bool(says), "officially_resolved": ok,
+                  "outcome": ("tp" if ok else "fp") if says else ("fn" if ok else "tn")}
+
+
+def agreement_summary(records: list[dict]) -> dict:
+    used = [r for r in records if "outcome" in r]
+    n = collections.Counter(r["outcome"] for r in used)
+    tp, fp, fn, tn = (n[k] for k in ("tp", "fp", "fn", "tn"))
+    div = lambda a, b: round(a / b, 4) if b else None
+    ids = lambda k: sorted({r["instance_id"] for r in used if r["outcome"] == k})
+    return {"patches": len(used), "bugs": len({r["instance_id"] for r in used}), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+            "precision": div(tp, tp + fp), "recall": div(tp, tp + fn), "specificity": div(tn, tn + fp),
+            "accuracy": div(tp + tn, len(used)), "fp_ids": ids("fp"), "fn_ids": ids("fn"),
+            "check_rules": dict(collections.Counter(r["check_rule"] for r in used)),
+            "skipped": dict(collections.Counter(r["skipped"] for r in records if "skipped" in r))}
+
+
+def agreement_main(labels: list[str] | None) -> int:
+    runs = json.loads(Path("results/layer4_eval.json").read_text(encoding="utf-8"))["runs"]
+    records = [patch_verdict(label, runs[label], iid, r)
+               for label in (labels or list(runs)) for iid, r in sorted(runs[label]["instances"].items())]
+    by_label = {label: agreement_summary([r for r in records if r["label"] == label]) for label in (labels or list(runs))}
+    result = {"source": "results/layer4_eval.json", "labels": by_label, "pooled": agreement_summary(records),
+              "records": records}
+    allruns = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"runs": {}}
+    allruns["agreement"] = result
+    OUT.write_text(json.dumps(allruns, indent=1), encoding="utf-8")
+    print(json.dumps({"labels": by_label, "pooled": result["pooled"]}, indent=1))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--mode", choices=["gold", "agreement"], default="gold")
+    ap.add_argument("--labels", nargs="*", help="agreement mode: layer4_eval labels (default: all)")
     ap.add_argument("--ids", nargs="*")
     ap.add_argument("--repro-from", help="directory of <id>/repro.json (default: workspaces)")
     ap.add_argument("--label", default="gold")
     ap.add_argument("--profile", default="slm14", choices=list(PROFILES))
     a = ap.parse_args()
+    if a.mode == "agreement":
+        return agreement_main(a.labels)
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
     harness = {r["instance_id"]: r for r in json.loads(HARNESS.read_text(encoding="utf-8"))}
     ids = a.ids or sorted(i for i in bugs if (WORKSPACES / i / "agent_report.json").exists())

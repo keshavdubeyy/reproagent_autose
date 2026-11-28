@@ -3,6 +3,10 @@
 Trajectory study of the Layer 4 fixer (`qwen3:14b`, profile `slm14`, `--enforce`) on the 41 bugs of the
 `l4_qwen3_14b_v2` run. Date: 2026-11-28. Branch: `exp/fixer-trajectory`. Data: `runs/trajectory_v2/out/`.
 
+> **Warning.** Layer 4's internal check is not a reliable proxy for official bug resolution. It rejects most
+> correct patches and accepts incorrect ones (Sections 10 and 11). Any model comparison that relies on this
+> check should be treated as inconclusive.
+
 ## Summary
 
 - The fixer is **not** mainly lost in investigation. On the 23 bugs that Layer 3 localized correctly, its final
@@ -17,6 +21,8 @@ Trajectory study of the Layer 4 fixer (`qwen3:14b`, profile `slm14`, `--enforce`
 - **The check itself is unreliable on most of these bugs (Section 10).** The gold patch passes the fixer's own
   check on only 8 of 41 bugs. On the other 33, a correct fix would still be reported as "not fixed". Much of
   the "no progress after feedback" above happened against a signal that could not show progress.
+- **It also accepts wrong patches (Section 11).** On 114 real fixer patches graded by the hidden tests, only 45% of
+  the check's "fixed" verdicts were right (5 of 11), and it accepted 38% of the real fixes (5 of 13).
 
 ## 1. Setup
 
@@ -326,7 +332,74 @@ So "feedback doesn't lead to progress" is, for most bugs, **feedback that could 
 check said "still wrong" whatever the fixer did. The fixer-side problems in Sections 3–5 are real, but they
 were measured against a signal that is broken on most of these bugs.
 
-## 11. What this does not tell us yet
+## 11. Experiment B: does the check agree with the official verdict on real patches?
+
+Experiment A asks whether the check recognises one known-correct fix. Experiment B asks whether its verdict
+on the fixer's **own** patches matches the hidden tests' verdict. This measures false accepts as well as false
+rejects.
+
+Command: `python -m autose.evaluation.check_eval --mode agreement`. Output: `results/check_eval.json`,
+section `agreement`, with one record per patch (patch hash, the check's verdict, the official verdict). The file
+`results/layer4_eval.json` is only read; it was not changed.
+
+**Dataset and provenance.**
+- Every label in `layer4_eval.json` was considered.
+- A patch counts only if its grading record (`runs/layer4/<label>/<id>/report.json`) exists **and** the patch
+  file hasn't changed since it was graded. Nothing that fails these conditions is counted as a failure.
+- **114 patches on 75 bugs** qualify: 75 from `l4_qwen3_14b` and 39 from `l4_qwen3_14b_v2`.
+- Skipped: 132 with no patch report left (older runs whose folders are gone), 21 empty patches, and 4 from
+  `l4_current`. Those 4 have no grading record, and `workspaces/` now holds later patches for the same bugs, so
+  its grades can't be tied to any patch that still exists.
+
+**The check's verdict** is what each run itself used to accept a patch:
+- `confirmed` in the enforcing run (v2)
+- `verified` (`check.good_enough`) in the earlier run
+
+**Pooled confusion matrix (114 patches):**
+
+| | Officially resolved | Officially not resolved |
+|---|--:|--:|
+| **Check says fixed** | 5 (true accept) | **6 (false accept)** |
+| **Check says not fixed** | **8 (false reject)** | 95 (true reject) |
+
+| Measure | Pooled | `l4_qwen3_14b` (75) | `l4_qwen3_14b_v2` (39) |
+|---|--:|--:|--:|
+| Precision: a "fixed" verdict is right | **45%** (5/11) | 57% (4/7) | 25% (1/4) |
+| Recall: real fixes accepted | **38%** (5/13) | 33% (4/12) | 100% (1/1) |
+| Specificity: wrong patches rejected | 94% (95/101) | 95% | 92% |
+| Accuracy | 88% | 85% | 92% |
+
+The high accuracy and specificity mostly reflect that most patches are wrong and get rejected. Precision and
+recall are the measures that matter here. v2's recall of 100% rests on a single resolved patch.
+
+**False accepts** (check said fixed, hidden tests failed): sympy-12454 and sympy-18199 in **both** runs, sympy-17655
+(`l4_qwen3_14b`) and sympy-17139 (v2).
+
+**False rejects** (resolved, but the check said not fixed), all from `l4_qwen3_14b`: seaborn-3010,
+sympy-13647, 14774, 18057, 20212, 21379, 23262, 24152.
+
+**Compared with Experiment A.**
+- Three of the false-accept bugs (12454, 18199, 17139) are among the 8 where the gold patch passes. **A gold pass
+  doesn't make a bug trustworthy**: on those bugs the check accepts wrong patches too.
+- Of the 8, only seaborn-3407, sympy-24066 and sympy-15011 show no false accept so far. Each has at most one
+  known-wrong patch, so they are only *provisionally discriminating* cases, not validated ones.
+- The 8 false-reject bugs are outside the 41 that Experiment A covered. Running Experiment A on them is the
+  obvious next check.
+
+**Limitations.**
+- **The 114 patches are not 114 independent observations.** v2's 41 bugs are all bugs from `l4_qwen3_14b`, so
+  most of v2's patches are a second attempt on a bug already counted.
+- The two runs use different acceptance rules (`confirmed` vs `verified`) and different reproduction tests
+  (validated in v2).
+- Older runs couldn't be checked: their patch reports no longer exist.
+- Provenance is shown by file timestamps, not by a hash of the graded patch, because `layer4_eval` doesn't store
+  one.
+
+**Consequence for model comparisons.** Fewer than half of the check's "fixed" verdicts are right, and it misses
+most real fixes. A model that scores better on this check isn't shown to fix more bugs. Compare models only on
+the official hidden-test verdict, or on a check that has first been shown to agree with it.
+
+## 12. What this does not tell us yet
 
 - **Whether the stated causes are right.** Edit locations match the gold patches, but nobody has read the cause
   text against them. With Section 10 in hand, a manual pass is most useful on the bugs whose check works
@@ -346,4 +419,5 @@ bash runs/trajectory_v2/run.sh                       # patch stage, 41 bugs, abo
 .venv/bin/python runs/trajectory_v2/monitor.py       # live progress page: runs/trajectory_v2/index.html
 .venv/bin/python -m autose.evaluation.check_eval --ids $(cat runs/trajectory_v2/ids.txt) \
     --repro-from runs/trajectory_v2/out --label gold_l4_qwen3_14b_v2   # Experiment A (a few minutes)
+.venv/bin/python -m autose.evaluation.check_eval --mode agreement     # Experiment B (seconds; reads layer4_eval.json)
 ```

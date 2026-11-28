@@ -58,6 +58,51 @@ def test_a_regression_in_a_test_the_official_fix_updates_is_told_apart():
     assert r["reasons"] == {"regression_official": 1, "regression": 1, "no_bug_lines": 1}
 
 
+def _graded(tmp_path, iid, report, graded_first=False):
+    """A run directory with one patch, and its grading record (written after the patch unless graded_first)."""
+    import json
+    import os
+    src, grading = tmp_path / "run", tmp_path / "grading"
+    (src / iid).mkdir(parents=True, exist_ok=True)
+    (grading / "lab" / iid).mkdir(parents=True, exist_ok=True)
+    (src / iid / "patch_report.json").write_text(json.dumps(report))
+    (src / iid / "patch.diff").write_text("--- a/x\n+++ b/x\n")
+    (grading / "lab" / iid / "report.json").write_text("{}")
+    p, g = src / iid / "patch.diff", grading / "lab" / iid / "report.json"
+    first, second = (g, p) if graded_first else (p, g)
+    os.utime(first, (1_000_000, 1_000_000))
+    os.utime(second, (2_000_000, 2_000_000))
+    return {"patches": str(src)}, grading
+
+
+def test_agreement_uses_the_runs_own_acceptance_rule_and_names_each_outcome(tmp_path):
+    enforced = {"enforcement": {}, "confirmed": True, "verified": False}
+    run, grading = _graded(tmp_path, "a", enforced)
+    r = check_eval.patch_verdict("lab", run, "a", {"resolved": False}, grading)
+    assert r["check_rule"] == "confirmed" and r["outcome"] == "fp" and len(r["patch_sha1"]) == 16
+    run, grading = _graded(tmp_path, "b", {"verified": False})
+    r = check_eval.patch_verdict("lab", run, "b", {"resolved": True}, grading)
+    assert r["check_rule"] == "verified" and r["outcome"] == "fn"
+    s = check_eval.agreement_summary([
+        {"instance_id": "a", "outcome": "tp", "check_rule": "verified"},
+        {"instance_id": "b", "outcome": "fp", "check_rule": "verified"},
+        {"instance_id": "c", "outcome": "fn", "check_rule": "confirmed"},
+        {"instance_id": "d", "outcome": "tn", "check_rule": "verified"},
+        {"instance_id": "e", "skipped": "no patch report"}])
+    assert (s["patches"], s["precision"], s["recall"], s["specificity"], s["accuracy"]) == (4, 0.5, 0.5, 0.5, 0.5)
+    assert s["fp_ids"] == ["b"] and s["fn_ids"] == ["c"] and s["skipped"] == {"no patch report": 1}
+
+
+def test_agreement_never_counts_a_patch_it_cannot_trace_to_its_grade(tmp_path):
+    run, grading = _graded(tmp_path, "a", {"verified": True}, graded_first=True)
+    assert check_eval.patch_verdict("lab", run, "a", {"resolved": True}, grading)["skipped"] == \
+        "patch changed after it was graded"
+    assert "grading record missing" in check_eval.patch_verdict("other", run, "a", {"resolved": True}, grading)["skipped"]
+    assert check_eval.patch_verdict("lab", run, "a", {"empty": True}, grading)["skipped"] == "empty patch"
+    assert check_eval.patch_verdict("lab", run, "a", {"resolved": None}, grading)["skipped"] == "no official verdict"
+    assert check_eval.patch_verdict("lab", run, "zz", {"resolved": True}, grading)["skipped"] == "no patch report"
+
+
 def test_a_patch_that_does_not_apply_is_an_error(repo):
     import pytest
     with pytest.raises(ValueError):
