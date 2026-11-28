@@ -343,7 +343,8 @@ def matrix(rows: list[dict], accept) -> dict:
             "specificity": div(tn, tn + fp)}
 
 
-def rejudge_main(repro_map: dict[str, str], discrimination: str | None, name: str, profile: str) -> int:
+def rejudge_main(repro_map: dict[str, str], discrimination: str | None, name: str, profile: str,
+                 discrimination_repro: str | None = None, only_c: bool = False) -> int:
     """Re-run the check on every patch of Experiment B (and C) and record the old verdict next to the repaired
     one (check.verdict under each RULE_SETS), against the official verdict already stored. No Docker."""
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
@@ -372,7 +373,7 @@ def rejudge_main(repro_map: dict[str, str], discrimination: str | None, name: st
                        "exclusions": r["exclusions"], "bug_lines": f"{r['bug_rows_fixed']}/{r['bug_rows']}"}
 
     out_b = []
-    for rec in allruns.get("agreement", {}).get("records", []):
+    for rec in [] if only_c else allruns.get("agreement", {}).get("records", []):
         if "outcome" not in rec or rec["label"] not in repro_map:
             continue
         iid = rec["instance_id"]
@@ -396,7 +397,7 @@ def rejudge_main(repro_map: dict[str, str], discrimination: str | None, name: st
                 c = by_sha.get(g["patch_sha1"])
                 if c is None or g.get("resolved") is None:
                     continue
-                row = one(iid, disc["repro_from"], c["diff"], {"instance_id": iid, "kind": g["kind"],
+                row = one(iid, discrimination_repro or disc["repro_from"], c["diff"], {"instance_id": iid, "kind": g["kind"],
                                                                "patch_sha1": g["patch_sha1"], "resolved": g["resolved"]})
                 if "error" not in row:
                     row["old_accept"] = row["old_confirmed"]
@@ -428,6 +429,8 @@ def main() -> int:
     ap.add_argument("--mode", choices=["gold", "agreement", "discriminate", "rejudge"], default="gold")
     ap.add_argument("--repro-map", nargs="*", default=[], help="rejudge mode: label=folder of <id>/repro.json, per run")
     ap.add_argument("--discrimination", help="rejudge mode: also re-judge this discrimination label's patches")
+    ap.add_argument("--discrimination-repro", help="rejudge mode: repro.json folder for those patches instead of the stored one")
+    ap.add_argument("--only-c", action="store_true", help="rejudge mode: only the discrimination patches")
     ap.add_argument("--sources", nargs="*", default=[], help="discriminate mode: run folders of <id>/patch_report.json")
     ap.add_argument("--labels", nargs="*", help="agreement mode: layer4_eval labels (default: all)")
     ap.add_argument("--ids", nargs="*")
@@ -438,7 +441,8 @@ def main() -> int:
     if a.mode == "agreement":
         return agreement_main(a.labels)
     if a.mode == "rejudge":
-        return rejudge_main(dict(m.split("=", 1) for m in a.repro_map), a.discrimination, a.label, a.profile)
+        return rejudge_main(dict(m.split("=", 1) for m in a.repro_map), a.discrimination, a.label, a.profile,
+                            a.discrimination_repro, a.only_c)
     if a.mode == "discriminate":
         return discriminate_main(a.ids or [], a.sources, a.repro_from, a.label, a.profile)
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}

@@ -13,6 +13,9 @@ Branch `exp/check-repair`, 2026-11-28. Baseline: `docs/fixer-trajectory-report.m
   lines that can't judge a fix to *inconclusive*, and none of those 19 patches was officially resolved.
 - **The 6 wrong accepts are untouched.** They need a different fix (Section 5).
 - The fixer itself is unchanged. This experiment changes only how patches are judged.
+- **Ablation (Section 6): the check is better without the reproduction tests.** Precision rises to 75% and recall
+  to 69%, wrong accepts fall from 6 to 3, and C stays 17 of 17. The price is that 64 of the 114 patches become
+  *inconclusive*.
 
 ## 1. What changed
 
@@ -109,9 +112,66 @@ gold patches.
 - **The small numbers.** The gain is 3 patches on 114, and the patches aren't independent (Section 11 of the
   baseline report).
 
-## 6. Next
+## 6. Ablation: the same check without the reproduction tests
 
-1. **Reproduction-test change**, scored the same way:
+**Why run it.** Across the 116 kept reproduction tests of the 49 bugs, **the gold patch passes only 38%**. No test
+kind is reliable:
+- Tests whose expected value comes from the bug report pass about 28% of the time.
+- Hand-computed "variant" expectations pass 0–18%.
+- Only weak tests (`is not None`, membership, "no exception") always pass, and those are the ones behind the
+  wrong accepts.
+
+Running sympy-13647's test by hand on a gold-patched copy confirmed that the *test* is wrong, not the harness:
+the gold patch's matrix is correct, and the test asserts a wrong row and a flat list where sympy returns a nested
+one.
+
+**What was run.** Every check in Sections 2–4 was repeated with the reproduction tests removed, so only the bug
+report's own lines judge a patch. Labels: `repair_gold_no_repro`, `repair.repair_no_repro` and
+`repair.repair_no_repro_c`.
+
+**Experiment B, 114 graded patches:**
+
+| Check | Right accepts | Wrong accepts | Wrong rejects | Right rejects | Precision | Recall |
+|---|--:|--:|--:|--:|--:|--:|
+| Old, with repro tests | 5 | 6 | 8 | 95 | 45% | 38% |
+| Repaired, with repro tests | 7 | 6 | 6 | 95 | 54% | 54% |
+| Old, without repro tests | 6 | 4 | 7 | 97 | 60% | 46% |
+| + environment rule only | 6 | 3 | 7 | 98 | 67% | 46% |
+| + unreached rule only | 9 | 4 | 4 | 97 | 69% | 69% |
+| **Repaired (both rules), without repro tests** | **9** | **3** | **4** | **98** | **75%** | **69%** |
+
+| Repaired verdict, without repro tests | Officially resolved | Not resolved |
+|---|--:|--:|
+| confirmed | 9 | 3 |
+| inconclusive | 3 | 61 |
+| not_fixed | 1 | 37 |
+
+**Experiment C, 17 patches:** still 17 of 17 correct (5 right accepts, 12 right rejects).
+
+**Experiment A, gold patch on 49 bugs:**
+- Accepted on 11, the same as with repro tests.
+- Inconclusive on 26, up from 6.
+
+**What it shows.**
+- **The reproduction tests make the check worse.** Without them it accepts more real fixes (9 instead of 7) and
+  fewer wrong ones (3 instead of 6), and it still separates the 17 discrimination patches perfectly.
+- **Without repro tests, the environment rule pays off.** It removes one wrong accept that the unreached rule
+  alone keeps.
+- **The wrong accepts change.** Without repro tests, the check no longer wrongly accepts sympy-12454 and 18199
+  (4 patches). They were accepted only because their weak repro tests passed; their reports have no line that
+  shows the bug. One **new** wrong accept appears, sympy-15308, which a repro test had been catching. Remaining:
+  15308, 17655 and 17139.
+- **The cost is coverage.** 64 of the 114 patches, and 26 of the 49 gold patches, are inconclusive: their report
+  has no line that can judge a fix. The check stays honest there (3 of the 64 were real fixes), but it tells the
+  fixer nothing. Remaining wrong rejects: seaborn-3010 (`not_fixed`), and 13647, 20212, 24152 (inconclusive).
+
+**So the reproduction tests' job changes.** The aim is to cover the bugs that are inconclusive without making the
+check worse. A repro test should earn its place: it is worth adding only if it leaves the check at least as good
+as without it on A, B and C. The bar is no longer "fails on the buggy code".
+
+## 7. Next
+
+1. **Reproduction-test change** (Section 6 sets the bar: a test must leave A, B and C at least as good as no test), scored the same way:
    - no bare `assert` (tests must report values)
    - stricter relevance
    - measured by recall and wrong accepts in B, A, and C
