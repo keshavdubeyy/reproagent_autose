@@ -103,6 +103,52 @@ def test_agreement_never_counts_a_patch_it_cannot_trace_to_its_grade(tmp_path):
     assert check_eval.patch_verdict("lab", run, "zz", {"resolved": True}, grading)["skipped"] == "no patch report"
 
 
+def test_a_recorded_hash_settles_provenance_without_timestamps(tmp_path):
+    import hashlib
+    run, grading = _graded(tmp_path, "a", {"verified": True}, graded_first=True)   # timestamps would refuse it
+    sha = hashlib.sha1(b"--- a/x\n+++ b/x\n").hexdigest()
+    r = check_eval.patch_verdict("none", run, "a", {"resolved": True, "patch_sha1": sha}, grading)
+    assert r["provenance"] == "hash" and r["outcome"] == "tp"
+    r = check_eval.patch_verdict("none", run, "a", {"resolved": True, "patch_sha1": "0" * 40}, grading)
+    assert r["skipped"] == "patch differs from the one graded (hash)"
+
+
+TWO_HUNKS = """diff --git a/pkg/calc.py b/pkg/calc.py
+--- a/pkg/calc.py
++++ b/pkg/calc.py
+@@ -1,2 +1,2 @@
+ def total(xs):
+-    s = 0
++    s = 0  # start
+@@ -6,4 +6,4 @@ def total(xs):
+     if n == 0:
+         return 0
+     avg = s / n
+-    return s - 1
++    return s
+"""
+
+
+def test_a_fix_can_be_cut_down_by_one_hunk_and_still_applies(repo):
+    assert len(check_eval.split_hunks(TWO_HUNKS)) == 2
+    first_only = check_eval.without_hunk(TWO_HUNKS, 1)
+    assert first_only.count("@@") == 2 and "return s - 1" not in first_only
+    files = check_eval.patched_files(repo, first_only)
+    assert "s = 0  # start" in files["pkg/calc.py"] and "return s - 1" in files["pkg/calc.py"]
+    second_only = check_eval.patched_files(repo, check_eval.without_hunk(TWO_HUNKS, 0))
+    assert "# start" not in second_only["pkg/calc.py"] and "    return s\n" in second_only["pkg/calc.py"]
+
+
+def test_candidates_are_distinct_and_include_the_gold_control(tmp_path):
+    import json
+    (tmp_path / "run" / "b").mkdir(parents=True)
+    (tmp_path / "run" / "b" / "patch_report.json").write_text(json.dumps(
+        {"diff": "X", "attempts": [{"diff": "X"}, {"diff": "Y"}, {"diff": ""}]}))
+    c = check_eval.candidates("b", [tmp_path / "run"], TWO_HUNKS)
+    assert [x["kind"] for x in c] == ["gold", "gold_without_hunk_0", "gold_without_hunk_1", "fixer_final", "fixer_attempt"]
+    assert len({x["patch_sha1"] for x in c}) == 5
+
+
 def test_a_patch_that_does_not_apply_is_an_error(repo):
     import pytest
     with pytest.raises(ValueError):

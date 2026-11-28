@@ -23,6 +23,10 @@ Trajectory study of the Layer 4 fixer (`qwen3:14b`, profile `slm14`, `--enforce`
   the "no progress after feedback" above happened against a signal that could not show progress.
 - **It also accepts wrong patches (Section 11).** On 114 real fixer patches graded by the hidden tests, only 45% of
   the check's "fixed" verdicts were right (5 of 11), and it accepted 38% of the real fixes (5 of 13).
+- **Where it fails, and where it holds (Section 12).** On the 8 bugs where it rejected a real fix, it rejects the
+  gold patch too: repro tests that a correct fix doesn't pass, and an all-or-nothing rule that one unreached
+  report line can block. On the 3 bugs whose inputs are sound, it agreed with the hidden tests on all 17 patches
+  graded, including near-identical cut-down fixes.
 
 ## 1. Setup
 
@@ -372,6 +376,15 @@ section `agreement`, with one record per patch (patch hash, the check's verdict,
 The high accuracy and specificity mostly reflect that most patches are wrong and get rejected. Precision and
 recall are the measures that matter here. v2's recall of 100% rests on a single resolved patch.
 
+**Counting each bug once.** Weight each bug 1 in total, split evenly over its patches, so that a bug seen in both
+runs doesn't count twice. That gives precision **60%** (4.5 / 7.5), recall **36%** (4.5 / 12.5) and specificity
+95%. Precision rises because two of the false-accept bugs (12454, 18199) were false accepts in both runs. Recall
+stays low.
+
+**What these numbers are.** They describe how well the check agreed with the official verdict **on these
+patches**: the fixer's actual output on these bugs. They are descriptive statistics, not estimates of how the
+check would do on future patches.
+
 **False accepts** (check said fixed, hidden tests failed): sympy-12454 and sympy-18199 in **both** runs, sympy-17655
 (`l4_qwen3_14b`) and sympy-17139 (v2).
 
@@ -383,8 +396,7 @@ sympy-13647, 14774, 18057, 20212, 21379, 23262, 24152.
   doesn't make a bug trustworthy**: on those bugs the check accepts wrong patches too.
 - Of the 8, only seaborn-3407, sympy-24066 and sympy-15011 show no false accept so far. Each has at most one
   known-wrong patch, so they are only *provisionally discriminating* cases, not validated ones.
-- The 8 false-reject bugs are outside the 41 that Experiment A covered. Running Experiment A on them is the
-  obvious next check.
+- The 8 false-reject bugs were outside the 41 that Experiment A covered. Section 12 runs Experiment A on them.
 
 **Limitations.**
 - **The 114 patches are not 114 independent observations.** v2's 41 bugs are all bugs from `l4_qwen3_14b`, so
@@ -392,14 +404,87 @@ sympy-13647, 14774, 18057, 20212, 21379, 23262, 24152.
 - The two runs use different acceptance rules (`confirmed` vs `verified`) and different reproduction tests
   (validated in v2).
 - Older runs couldn't be checked: their patch reports no longer exist.
-- Provenance is shown by file timestamps, not by a hash of the graded patch, because `layer4_eval` doesn't store
+- Provenance is shown by file timestamps, not by a hash of the graded patch, because `layer4_eval` didn't store
+  one. It does now (`patch_sha1` in each new grading record), and `check_eval` uses the hash whenever a record has
   one.
 
 **Consequence for model comparisons.** Fewer than half of the check's "fixed" verdicts are right, and it misses
 most real fixes. A model that scores better on this check isn't shown to fix more bugs. Compare models only on
 the official hidden-test verdict, or on a check that has first been shown to agree with it.
 
-## 12. What this does not tell us yet
+## 12. Experiment C: where the check fails, and where it holds
+
+### Part 1: the gold patch on the 8 false-reject bugs
+
+These are the 8 bugs where the check rejected an officially correct fixer patch (Section 11). The gold patch was
+run through the same check, with the reproduction tests that run used (from
+`runs/archive/2026-11-28_qwen3_14b/workspaces`, identical to `workspaces/`). The results are in
+`results/check_eval.json`, label `gold_l4_qwen3_14b_false_rejects`. With these, Experiment A covers 49 bugs.
+
+**The gold patch is rejected on all 8 as well.** On these bugs the check rejects a correct fix whether the
+gold patch or the fixer wrote it.
+
+| Bug | Gold bug lines passing | Why the gold patch fails |
+|---|--:|---|
+| mwaskom__seaborn-3010 | 0 of 6 | 4 bare-`assert` repro tests still fail; 2 report lines hit an environment error |
+| sympy__sympy-13647 | 0 of 4 | 4 bare-`assert` repro tests still fail |
+| sympy__sympy-14774 | 1 of 5 | 4 bare-`assert` repro tests still fail |
+| sympy__sympy-18057 | 7 of 8 | 1 report line the fix doesn't affect |
+| sympy__sympy-20212 | 2 of 4 | 2 bare-`assert` repro tests still fail |
+| sympy__sympy-21379 | 4 of 5 | 1 report line the fix doesn't affect |
+| sympy__sympy-23262 | 2 of 3 | 1 report line the fix doesn't affect |
+| sympy__sympy-24152 | 0 of 2 | 2 bare-`assert` repro tests still fail |
+
+There are two causes:
+- **Repro tests that a correct fix doesn't pass** (5 bugs). These come from that run's unvalidated
+  reproduction stage.
+- **An all-or-nothing rule** (3 bugs). `check.confirmed()` needs *every* bug line to pass, so one report line
+  that never reaches the fix blocks a fix that passes everything else (7 of 8 on 18057).
+
+### Part 2: do the provisionally discriminating bugs reject known-wrong patches?
+
+The three bugs from Section 11 (seaborn-3407, sympy-24066, sympy-15011) each had at most one or two known-wrong
+patches. This part judged and graded every distinct patch available for them:
+- each bug's gold patch, as a control
+- for sympy-15011, whose gold patch has 3 changes, the gold patch minus each change (incomplete on purpose)
+- every distinct patch the fixer checked on these bugs across the three runs (`l4_qwen3_14b`, v2, and the
+  trajectory re-run)
+
+Each patch went through the current check (the v2 validated repro tests) **and** the official hidden tests in
+the bug's SWE-bench Docker image (`check_eval --mode discriminate`, label `provisional_3`). A patch counts as
+known-wrong only when the hidden tests fail it, never because of how it was made.
+
+| Bug | Patches | Known-wrong, rejected by the check | Officially correct, accepted by the check |
+|---|--:|--:|--:|
+| seaborn-3407 | 5 | 4 of 4 | 1 of 1 (gold) |
+| sympy-24066 | 5 | 3 of 3 | 2 of 2 (gold, and v2's fixer patch) |
+| sympy-15011 | 7 | 5 of 5 (2 cut-down gold, 3 fixer) | 2 of 2 (gold, and gold minus its third change) |
+| **Total** | **17** | **12 of 12** | **5 of 5** |
+
+**On these three bugs the check agrees with the hidden tests on all 17 patches.**
+- It discriminates even between nearly identical patches. On 15011, removing the first or second change makes the
+  fix wrong and the check rejects it. Removing the third change leaves the fix officially correct, and the check
+  accepts it. That third change isn't needed to pass the official tests.
+- Re-grading the fixer's final patches gave the same official verdicts as `layer4_eval`.
+
+**Limitations.**
+- These three bugs were *chosen because* they had looked trustworthy, so they show the check **can** work. They
+  don't show how often it does.
+- Most known-wrong patches here fail the official bug test outright (0 of 1). Wrong patches that come closer to
+  correct would be a harder test.
+- Each bug still has only 3–5 known-wrong patches.
+
+### What Experiment C adds
+
+- Where the check fails, Part 1 shows two specific causes:
+  - reproduction tests that a correct fix doesn't pass
+  - an all-or-nothing confirmation rule that one unreached report line can block
+- Where the repro tests and report lines are sound, Part 2 shows the check separates right from wrong patches
+  well, even when they differ by a single change.
+- So the problem is the **inputs** to the check (which tests and lines it requires), more than the comparison
+  logic itself. The three bugs are now better supported as discriminating cases, though not yet fully validated.
+
+## 13. What this does not tell us yet
 
 - **Whether the stated causes are right.** Edit locations match the gold patches, but nobody has read the cause
   text against them. With Section 10 in hand, a manual pass is most useful on the bugs whose check works
@@ -420,4 +505,12 @@ bash runs/trajectory_v2/run.sh                       # patch stage, 41 bugs, abo
 .venv/bin/python -m autose.evaluation.check_eval --ids $(cat runs/trajectory_v2/ids.txt) \
     --repro-from runs/trajectory_v2/out --label gold_l4_qwen3_14b_v2   # Experiment A (a few minutes)
 .venv/bin/python -m autose.evaluation.check_eval --mode agreement     # Experiment B (seconds; reads layer4_eval.json)
+.venv/bin/python -m autose.evaluation.check_eval --ids mwaskom__seaborn-3010 sympy__sympy-13647 sympy__sympy-14774 \
+    sympy__sympy-18057 sympy__sympy-20212 sympy__sympy-21379 sympy__sympy-23262 sympy__sympy-24152 \
+    --repro-from runs/archive/2026-11-28_qwen3_14b/workspaces --label gold_l4_qwen3_14b_false_rejects   # Experiment C, part 1
+sg docker -c ".venv/bin/python -m autose.evaluation.check_eval --mode discriminate \
+    --ids mwaskom__seaborn-3407 sympy__sympy-24066 sympy__sympy-15011 \
+    --sources runs/archive/2026-11-28_qwen3_14b/workspaces runs/eval_qwen3_14b_v2/out runs/trajectory_v2/out \
+    --repro-from runs/trajectory_v2/out --label provisional_3"   # Experiment C, part 2 (about 20 minutes, Docker)
+.venv/bin/python runs/check_eval/monitor.py                       # live page: runs/check_eval/index.html
 ```

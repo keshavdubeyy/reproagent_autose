@@ -15,6 +15,7 @@ Needs Docker Desktop running. Writes runs/layer4/<label>/<id>/ (logs) and result
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -74,7 +75,9 @@ def main() -> int:
         crashes = 0
         results[iid] = {"resolved": r["resolved"], "applied": r["patch_applied"], "empty": False,
                         "f2p": f"{r['f2p_passed']}/{r['f2p_total']}", "p2p": f"{r['p2p_passed']}/{r['p2p_total']}",
-                        "verified": rep.get("verified"), "error": r["error"], "seconds": r["runtime_s"]}
+                        "verified": rep.get("verified"), "error": r["error"], "seconds": r["runtime_s"],
+                        # which patch was graded, so a later check can tie this verdict to it (check_eval)
+                        "patch_sha1": hashlib.sha1(patch.encode("utf-8")).hexdigest()}
         print(f"{iid}: resolved={r['resolved']} applied={r['patch_applied']} f2p={results[iid]['f2p']} "
               f"p2p={results[iid]['p2p']} verified={rep.get('verified')} {r['error'] or ''}", flush=True)
         allruns["runs"][a.label] = {"patches": a.patches, "instances": results}

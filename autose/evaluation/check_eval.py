@@ -39,7 +39,19 @@ reason (no patch report, empty patch, no official verdict, grading record missin
 grading); nothing is silently counted as a failure.
 
   python -m autose.evaluation.check_eval --mode agreement [--labels l4_qwen3_14b l4_qwen3_14b_v2]
-writes results/check_eval.json "agreement" (patch hashes and verdicts, no patch text).
+writes results/check_eval.json "agreement" (patch hashes and verdicts, no patch text). Grades recorded since
+layer4_eval stores each patch's hash are tied to their patch by that hash; older ones by the timestamps above.
+Besides the per-patch counts, a bug-weighted matrix (each bug weighs 1, split over its patches).
+
+Third experiment, --mode discriminate: does the check reject patches the hidden tests show to be wrong? For each
+bug, every distinct patch the fixer checked in the given runs (attempts and final patches), the gold patch as
+a control and, for a gold patch of several hunks, the gold patch minus each hunk (deliberately incomplete),
+are each judged by the current check and graded by the hidden tests in the bug's SWE-bench Docker image.
+"Known wrong" means the hidden tests say so, never the way the patch was made.
+
+  sg docker -c "python -m autose.evaluation.check_eval --mode discriminate --ids ... --sources runs/a/out ...
+               --repro-from runs/<run>/out --label <name>"
+writes results/check_eval.json "discrimination" and the grading logs under runs/check_eval/<label>/.
 """
 from __future__ import annotations
 
@@ -111,7 +123,7 @@ def judge(job, files: dict[str, str], test_patch: str = "") -> dict:
         reasons["breaks_working"] = c["broke"]
     if not c["bug_rows"]:
         reasons["no_bug_lines"] = 1
-    return {"confirmed": check.confirmed(c), "good_enough": check.good_enough(c),
+    return {"confirmed": bool(check.confirmed(c)), "good_enough": bool(check.good_enough(c)),
             "bug_rows": c["bug_rows"], "bug_rows_fixed": c["bug_rows_fixed"],
             "report_bug_rows": sum(r["was_bug"] and r["kind"] == "report" for r in rows),
             "repro_bug_rows": sum(r["was_bug"] and r["kind"] == "repro" for r in rows),
@@ -144,19 +156,26 @@ def patch_verdict(label: str, run: dict, iid: str, official: dict, grading: Path
     rp, diff = src / "patch_report.json", src / "patch.diff"
     if not rp.exists() or not diff.exists():
         return rec | {"skipped": "no patch report"}
-    graded = grading / label / iid / "report.json"
-    if not graded.exists():
-        return rec | {"skipped": "grading record missing (provenance cannot be checked)"}
-    if diff.stat().st_mtime > graded.stat().st_mtime:
-        return rec | {"skipped": "patch changed after it was graded"}
+    import hashlib
+    sha = hashlib.sha1(diff.read_bytes()).hexdigest()
+    if official.get("patch_sha1"):          # graded since layer4_eval records the patch's hash
+        if official["patch_sha1"] != sha:
+            return rec | {"skipped": "patch differs from the one graded (hash)"}
+        provenance = "hash"
+    else:                                   # older grades: the grading record must be newer than the patch
+        graded = grading / label / iid / "report.json"
+        if not graded.exists():
+            return rec | {"skipped": "grading record missing (provenance cannot be checked)"}
+        if diff.stat().st_mtime > graded.stat().st_mtime:
+            return rec | {"skipped": "patch changed after it was graded"}
+        provenance = "timestamp"
     rep = json.loads(rp.read_text(encoding="utf-8"))
     rule = "confirmed" if rep.get("enforcement") is not None else "verified"
     says = rep.get(rule)
     if says is None:
         return rec | {"skipped": f"patch report has no '{rule}' verdict"}
-    import hashlib
     ok = bool(official["resolved"])
-    return rec | {"patch_sha1": hashlib.sha1(diff.read_bytes()).hexdigest()[:16], "check_rule": rule,
+    return rec | {"patch_sha1": sha[:16], "provenance": provenance, "check_rule": rule,
                   "check_says_fixed": bool(says), "officially_resolved": ok,
                   "outcome": ("tp" if ok else "fp") if says else ("fn" if ok else "tn")}
 
@@ -167,9 +186,19 @@ def agreement_summary(records: list[dict]) -> dict:
     tp, fp, fn, tn = (n[k] for k in ("tp", "fp", "fn", "tn"))
     div = lambda a, b: round(a / b, 4) if b else None
     ids = lambda k: sorted({r["instance_id"] for r in used if r["outcome"] == k})
-    return {"patches": len(used), "bugs": len({r["instance_id"] for r in used}), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+    # bug-weighted: every bug weighs 1 in all, split evenly over its patches, so a bug seen in several runs
+    # does not count several times
+    per_bug = collections.Counter(r["instance_id"] for r in used)
+    w = collections.Counter()
+    for r in used:
+        w[r["outcome"]] += 1 / per_bug[r["instance_id"]]
+    wtp, wfp, wfn, wtn = (round(w[k], 2) for k in ("tp", "fp", "fn", "tn"))
+    return {"patches": len(used), "bugs": len(per_bug), "tp": tp, "fp": fp, "fn": fn, "tn": tn,
             "precision": div(tp, tp + fp), "recall": div(tp, tp + fn), "specificity": div(tn, tn + fp),
-            "accuracy": div(tp + tn, len(used)), "fp_ids": ids("fp"), "fn_ids": ids("fn"),
+            "accuracy": div(tp + tn, len(used)),
+            "bug_weighted": {"tp": wtp, "fp": wfp, "fn": wfn, "tn": wtn, "precision": div(w["tp"], w["tp"] + w["fp"]),
+                             "recall": div(w["tp"], w["tp"] + w["fn"]), "specificity": div(w["tn"], w["tn"] + w["fp"])},
+            "fp_ids": ids("fp"), "fn_ids": ids("fn"),
             "check_rules": dict(collections.Counter(r["check_rule"] for r in used)),
             "skipped": dict(collections.Counter(r["skipped"] for r in records if "skipped" in r))}
 
@@ -188,9 +217,119 @@ def agreement_main(labels: list[str] | None) -> int:
     return 0
 
 
+def split_hunks(diff: str) -> list[tuple[str, str]]:
+    """[(file header, hunk)] of a unified diff, one entry per hunk."""
+    out, header, hunk = [], "", None
+    for line in diff.splitlines(keepends=True):
+        if line.startswith("diff --git") or line.startswith("--- "):
+            if hunk is not None:
+                out.append((header, hunk))
+                hunk = None
+            header = line if line.startswith("diff --git") else header + line
+        elif line.startswith("+++ "):
+            header += line
+        elif line.startswith("@@"):
+            if hunk is not None:
+                out.append((header, hunk))
+            hunk = line
+        elif hunk is not None:
+            hunk += line
+        else:
+            header += line
+    if hunk is not None:
+        out.append((header, hunk))
+    return out
+
+
+def without_hunk(diff: str, k: int) -> str:
+    """The diff with its k-th hunk left out (a deliberately incomplete fix)."""
+    parts = [p for j, p in enumerate(split_hunks(diff)) if j != k]
+    out, last = "", None
+    for header, hunk in parts:
+        if header != last:
+            out += header
+            last = header
+        out += hunk
+    return out
+
+
+def candidates(iid: str, sources: list[Path], gold: str) -> list[dict]:
+    """Distinct patches for one bug: every checked attempt and final patch the fixer wrote in the given runs,
+    the gold patch (control), and the gold patch minus each of its hunks when it has more than one."""
+    import hashlib
+    out, seen = [], set()
+
+    def add(kind, source, diff):
+        if not diff.strip():
+            return
+        h = hashlib.sha1(diff.encode()).hexdigest()[:16]
+        if h not in seen:
+            seen.add(h)
+            out.append({"kind": kind, "source": source, "patch_sha1": h, "diff": diff})
+    add("gold", "harness", gold)
+    hunks = split_hunks(gold)
+    if len(hunks) > 1:
+        for k in range(len(hunks)):
+            add(f"gold_without_hunk_{k}", "harness", without_hunk(gold, k))
+    for src in sources:
+        p = src / iid / "patch_report.json"
+        if p.exists():
+            rep = json.loads(p.read_text(encoding="utf-8"))
+            add("fixer_final", str(src), rep.get("diff", ""))
+            for a in rep.get("attempts", []):
+                add("fixer_attempt", str(src), a.get("diff", ""))
+    return out
+
+
+def discriminate_main(ids: list[str], sources: list[str], repro_from: str | None, label: str, profile: str) -> int:
+    """Does the check reject patches the hidden tests show to be wrong, and accept those they show to be right?"""
+    import docker
+    from autose.evaluation.evaluator import evaluate, load_harness
+    harness, client = load_harness(), docker.from_env(timeout=1800)
+    bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
+    prof = replace(PROFILES[profile], enforce=True)
+    load = lambda p: json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    allruns = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"runs": {}}
+    store = allruns.setdefault("discrimination", {}).setdefault(label, {"sources": sources, "repro_from": repro_from,
+                                                                        "instances": {}})
+    for iid in ids:
+        ws, snapshot = WORKSPACES / iid, PUBLIC / "code" / iid
+        repro = load(Path(repro_from) / iid / "repro.json") if repro_from else load(ws / "repro.json")
+        job = prepare(bugs[iid]["repo"], bugs[iid]["bug_report"], load(ws / "agent_report.json"),
+                      load(ws / "repository_index.json"), snapshot, prof, load(ws / "trace.json"), lambda m: None, repro)
+        done = {c["patch_sha1"] for c in store["instances"].get(iid, [])}
+        rows = list(store["instances"].get(iid, []))
+        for c in candidates(iid, [Path(s) for s in sources], harness[iid]["patch"]):
+            if c["patch_sha1"] in done:
+                continue
+            diff = c.pop("diff")
+            try:
+                verdict = judge(job, patched_files(snapshot, diff), harness[iid].get("test_patch", ""))
+                c |= {"check_confirmed": verdict["confirmed"], "check_good_enough": verdict["good_enough"],
+                      "bug_lines": f"{verdict['bug_rows_fixed']}/{verdict['bug_rows']}", "reasons": verdict["reasons"]}
+            except ValueError as e:
+                c |= {"check_error": str(e)[:200]}
+            r = evaluate(harness[iid], diff, label, Path("runs/check_eval") / label / iid / c["patch_sha1"], client).to_dict()
+            if (r.get("error") or "").startswith("crash"):
+                print(f"{iid} {c['kind']}: NOT GRADED ({r['error'][:120]})", flush=True)
+                continue
+            c |= {"resolved": r["resolved"], "applied": r["patch_applied"], "f2p": f"{r['f2p_passed']}/{r['f2p_total']}",
+                  "p2p": f"{r['p2p_passed']}/{r['p2p_total']}"}
+            if "check_confirmed" in c:
+                c["outcome"] = ("tp" if c["resolved"] else "fp") if c["check_confirmed"] else ("fn" if c["resolved"] else "tn")
+            rows.append(c)
+            store["instances"][iid] = rows
+            OUT.write_text(json.dumps(allruns, indent=1), encoding="utf-8")
+            print(f"{iid} {c['kind']:22} {c['patch_sha1']}: check={c.get('check_confirmed')} "
+                  f"official={c['resolved']} (f2p {c['f2p']}, p2p {c['p2p']}) {c.get('outcome', c.get('check_error'))}",
+                  flush=True)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["gold", "agreement"], default="gold")
+    ap.add_argument("--mode", choices=["gold", "agreement", "discriminate"], default="gold")
+    ap.add_argument("--sources", nargs="*", default=[], help="discriminate mode: run folders of <id>/patch_report.json")
     ap.add_argument("--labels", nargs="*", help="agreement mode: layer4_eval labels (default: all)")
     ap.add_argument("--ids", nargs="*")
     ap.add_argument("--repro-from", help="directory of <id>/repro.json (default: workspaces)")
@@ -199,6 +338,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.mode == "agreement":
         return agreement_main(a.labels)
+    if a.mode == "discriminate":
+        return discriminate_main(a.ids or [], a.sources, a.repro_from, a.label, a.profile)
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
     harness = {r["instance_id"]: r for r in json.loads(HARNESS.read_text(encoding="utf-8"))}
     ids = a.ids or sorted(i for i in bugs if (WORKSPACES / i / "agent_report.json").exists())
