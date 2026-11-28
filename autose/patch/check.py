@@ -111,7 +111,7 @@ def test_files_for(snapshot: Path, edited: list[str]) -> list[str]:
 def tests_run(repo: str, snapshot: Path, files: list[str], overrides: dict | None = None,
               deadline: int = TEST_DEADLINE) -> dict:
     cfg, python = REPOS.get(repo), interpreter(repo, snapshot)
-    if not cfg or not python or not files:
+    if not cfg or not python or not files or cfg.get("test_runner") == "none":   # e.g. Django: its own test runner
         return {"status": "unavailable", "tests": {}}
     raw = run_statements(snapshot, [], [], [], python, deadline,
                          repo=repo, extra={"overrides": overrides or {}, "trace": False, "tests": files})

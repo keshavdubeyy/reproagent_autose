@@ -62,6 +62,62 @@ REPOS = {
 }
 
 
+# Projects without a local environment run in the bug's own SWE-bench image: its testbed environment (the right
+# Python and dependencies for that bug's version) and the repository at the bug's base commit in /testbed, with
+# compiled extensions already built. Only the environment and the public repository are used, never the
+# benchmark's hidden tests (those come with eval_script, which is not run here). docker: true marks these.
+DOCKER_PYTHON = "/opt/miniconda3/envs/testbed/bin/python"
+DJANGO_SETTINGS = ["import django", "from django.conf import settings",
+                   "settings.configure(DEBUG=True, SECRET_KEY='autose', USE_TZ=True, "
+                   "INSTALLED_APPS=['django.contrib.contenttypes', 'django.contrib.auth'], "
+                   "DATABASES={'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'}})",
+                   "django.setup()"]
+REPOS.update({
+    # preamble_unless: {marker: lines}: those preamble lines are left out when a statement contains the marker
+    # (a report that configures Django itself must not find it configured already)
+    "django/django": {"docker": True, "preamble": [], "preamble_unless": {"settings.configure": DJANGO_SETTINGS},
+                      "baseline": [], "test_runner": "none"},
+    "matplotlib/matplotlib": {"docker": True, "preamble": ["import matplotlib", "matplotlib.use('Agg')",
+                              "import matplotlib.pyplot as plt", "import numpy as np"],
+                              "baseline": ["plt.figure()", "plt.plot([1, 2], [1, 2])", "plt.close('all')"],
+                              "test_runner": "pytest", "container_env": {"MPLCONFIGDIR": "/tmp/mpl"}},
+    "scikit-learn/scikit-learn": {"docker": True, "preamble": ["import numpy as np"], "baseline": [],
+                                  "test_runner": "pytest"},
+    "pytest-dev/pytest": {"docker": True, "preamble": [], "baseline": [], "test_runner": "pytest"},
+    "sphinx-doc/sphinx": {"docker": True, "preamble": [], "baseline": [], "test_runner": "pytest"},
+    "astropy/astropy": {"docker": True, "preamble": ["import numpy as np"], "baseline": [], "test_runner": "pytest"},
+    "psf/requests": {"docker": True, "preamble": [], "baseline": [], "test_runner": "pytest"},
+    "pylint-dev/pylint": {"docker": True, "preamble": [], "baseline": [], "test_runner": "pytest"},
+    "pydata/xarray": {"docker": True, "preamble": ["import numpy as np", "import pandas as pd", "import xarray as xr"],
+                      "baseline": [], "test_runner": "pytest"},
+})
+
+
+def docker_image(snapshot: Path | None) -> str | None:
+    """The bug's SWE-bench image, if it is on this machine (named from the instance id, which is public)."""
+    if snapshot is None:
+        return None
+    iid = Path(snapshot).name
+    if "__" not in iid:
+        return None
+    name = "swebench/sweb.eval.x86_64." + iid.replace("__", "_1776_").lower()
+    try:
+        ok = subprocess.run(["docker", "image", "inspect", name], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return name if ok else None
+
+
+def preamble_for(repo: str, statements: list[str]) -> list[str]:
+    """The repository's preamble, leaving out what a statement does itself (preamble_unless)."""
+    cfg = REPOS.get(repo, {})
+    out = list(cfg.get("preamble", []))
+    for marker, lines in cfg.get("preamble_unless", {}).items():
+        if not any(marker in s for s in statements):
+            out += lines
+    return out
+
+
 def job_options(repo: str) -> tuple[dict, dict]:
     """(child.py job keys, environment variables) for a repository's sandbox."""
     cfg = REPOS.get(repo, {})
@@ -92,6 +148,9 @@ def interpreter(repo: str, snapshot: Path | None = None) -> Path | None:
     env = os.environ.get("AUTOSE_TRACE_PYTHON")
     if env:
         return Path(env)
+    if REPOS.get(repo, {}).get("docker"):
+        image = docker_image(snapshot)
+        return Path("docker:" + image) if image else None
     name = env_name(repo, snapshot)
     if not name:
         return None
@@ -107,6 +166,11 @@ def run_statements(snapshot: Path, statements: list[str], preamble: list[str], b
     """extra: further job keys for child.py (overrides: edited files; trace: False; tests: files);
     repo: adds that repository's sandbox options (job_options)."""
     opts, env_vars = job_options(repo) if repo else ({}, {})
+    if repo and REPOS.get(repo, {}).get("preamble_unless") and preamble == REPOS[repo].get("preamble"):
+        preamble = preamble_for(repo, statements)
+    if str(python).startswith("docker:"):
+        return _run_in_image(str(python)[len("docker:"):], statements, preamble, baseline, deadline,
+                             opts | (extra or {}), REPOS.get(repo, {}).get("container_env", {}))
     with tempfile.TemporaryDirectory(prefix="autose_trace_") as tmp:
         job, out = Path(tmp) / "job.json", Path(tmp) / "out.json"
         job.write_text(json.dumps({"snapshot": str(Path(snapshot).resolve()), "preamble": preamble,
@@ -121,6 +185,37 @@ def run_statements(snapshot: Path, statements: list[str], preamble: list[str], b
             stderr = p.stderr[-2000:]
         except subprocess.TimeoutExpired:
             stderr = "killed after timeout"
+        if not out.exists():
+            return {"status": "crashed", "stderr": stderr}
+        return json.loads(out.read_text(encoding="utf-8")) | {"status": "ran", "stderr": stderr}
+
+
+def _run_in_image(image: str, statements: list[str], preamble: list[str], baseline: list[str], deadline: int,
+                  extra: dict, container_env: dict) -> dict:
+    """child.py inside a fresh container of the bug's image: no network, /testbed as the snapshot, removed after."""
+    import shutil
+    import uuid
+    with tempfile.TemporaryDirectory(prefix="autose_trace_") as tmp:
+        os.chmod(tmp, 0o777)      # the container runs as root and writes out.json here
+        shutil.copy(CHILD, Path(tmp) / "child.py")
+        (Path(tmp) / "job.json").write_text(json.dumps({"snapshot": "/testbed", "preamble": preamble,
+                                                         "baseline": baseline, "statements": statements,
+                                                         "deadline": deadline, "out": "/job/out.json"} | extra),
+                                            encoding="utf-8")
+        name = "autose-" + uuid.uuid4().hex[:12]
+        envs = {"MPLBACKEND": "Agg", "PYTHONHASHSEED": "0", "PYTHONWARNINGS": "ignore"} | container_env
+        cmd = ["docker", "run", "--rm", "--name", name, "--network", "none", "-v", f"{tmp}:/job", "-w", "/tmp"]
+        for k, v in envs.items():
+            cmd += ["-e", f"{k}={v}"]
+        cmd += [image, DOCKER_PYTHON, "-I", "-X", "utf8", "/job/child.py", "/job/job.json"]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=deadline + 60)
+            stderr = p.stderr[-2000:]
+        except subprocess.TimeoutExpired:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+            stderr = "killed after timeout"
+        out = Path(tmp) / "out.json"
         if not out.exists():
             return {"status": "crashed", "stderr": stderr}
         return json.loads(out.read_text(encoding="utf-8")) | {"status": "ran", "stderr": stderr}
