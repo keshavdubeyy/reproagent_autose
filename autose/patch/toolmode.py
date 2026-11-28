@@ -13,6 +13,16 @@ Same guards as the JSON mode: only located (or paged-in) code can change, every 
 exactly once and leave the file parsing, nothing on disk changes. Each run_check is an attempt;
 the best by check.score is kept. Old tool output is evicted when the context fills up.
 Used by default for the slm8 / slm14 profiles; the slm4 profile answers in JSON.
+
+With the profile's `enforce` (ADR 0014) the loop's expectations become rules the harness enforces:
+  state_cause(function, observed, expected, cause)   required before the first edit: a root-cause
+                                      hypothesis with its evidence; it may be restated later
+  proportion   an edit that rewrites most of a function (against the original) needs a
+               `justification` saying why the stated cause needs that much; else it is refused
+  submit       refused while the bug lines (the report's failing lines and the validated
+               reproduction tests) do not all pass (check.confirmed); when the turns run out the
+               best attempt by check.strict_score is kept, never simply the last
+When the original code shows no bug line at all there is nothing to confirm, and submit is allowed.
 """
 from __future__ import annotations
 
@@ -24,25 +34,64 @@ from autose.patch.edits import EditError, Workspace, apply_edits
 TOOL_OUT_CHARS = 2000
 KEEP_RECENT_TOOL_OUTPUTS = 4
 MAX_NUDGES = 3     # turns in a row without a tool call (mini-swe-agent: max_consecutive_format_errors)
+# proportion (ADR 0014): an edit is large when it changes more than this share of a function's original
+# lines, and at least LARGE_EDIT_LINES of them, in a function of at least SMALL_FUNCTION lines
+LARGE_EDIT_SHARE = 0.5
+LARGE_EDIT_LINES = 6
+SMALL_FUNCTION = 8
+MIN_CAUSE_CHARS = 20
 
 
-def tool_specs(names: list[str]) -> list[dict]:
+def changed_lines(old: str, new: str) -> int:
+    """Lines of `old` replaced or removed, or lines added, whichever is more, by a line diff."""
+    import difflib
+    a, b = old.splitlines(), new.splitlines()
+    n = 0
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag != "equal":
+            n += max(i2 - i1, j2 - j1)
+    return n
+
+
+def is_large(old: str, new: str) -> tuple[bool, int, int]:
+    """(disproportionate?, changed lines, function lines) for one function's original and new code."""
+    total = len(old.splitlines())
+    n = changed_lines(old, new)
+    return total >= SMALL_FUNCTION and n >= LARGE_EDIT_LINES and n > LARGE_EDIT_SHARE * total, n, total
+
+
+def tool_specs(names: list[str], enforce: bool = False) -> list[dict]:
     fn = {"type": "string", "description": "function or method name", "enum": names}
+    why = {"justification": {"type": "string", "description": "only for a large change: why the stated "
+                             "root cause needs this much of the function changed"}} if enforce else {}
 
     def spec(name, desc, props, req):
         return {"type": "function", "function": {"name": name, "description": desc, "parameters": {
             "type": "object", "properties": props, "required": req}}}
-    return [
+    tools = [
         spec("view_code", "Show the current code of a function you may edit.", {"function": fn}, ["function"]),
         spec("replace", "Replace exact existing lines inside a function (copy them from the code shown).",
              {"function": fn, "old": {"type": "string", "description": "exact existing lines, 1 to 5"},
-              "new": {"type": "string", "description": "the lines that replace them"}}, ["function", "old", "new"]),
+              "new": {"type": "string", "description": "the lines that replace them"}} | why, ["function", "old", "new"]),
         spec("write_function", "Write a complete new version of a function, or a new method / helper "
              "(function = \"(new method)\" or \"(new function)\").",
-             {"function": fn, "code": {"type": "string", "description": "the complete def"}}, ["function", "code"]),
+             {"function": fn, "code": {"type": "string", "description": "the complete def"}} | why, ["function", "code"]),
         spec("run_check", "Run the bug report's example code and the existing tests on the current code.", {}, []),
-        spec("submit", "Finish: the current code is your fix.", {}, []),
+        spec("submit", "Finish: the current code is your fix." + (" Accepted only once run_check confirms "
+             "the fix." if enforce else ""), {}, []),
     ]
+    if enforce:
+        text = {"type": "string"}
+        tools.insert(1, spec(
+            "state_cause", "Before editing: your root-cause hypothesis, with its evidence. You may state a "
+            "new one later if the checks show it was wrong.",
+            {"function": fn | {"description": "the function whose code is wrong"},
+             "observed": text | {"description": "what the code does now (the wrong value or error, and where)"},
+             "expected": text | {"description": "what it should do"},
+             "cause": text | {"description": "why the current code produces the wrong behaviour: the line "
+                              "or value responsible, and the evidence for it"}},
+            ["function", "observed", "expected", "cause"]))
+    return tools
 
 
 def _arg(call: dict, key: str) -> str:
@@ -71,10 +120,19 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
     task = prompts.TASK.format(report=job.report, diagnosis=job.diagnosis, code=job.code({}))
     if steps:
         task += prompts.STEPS.format(steps="\n".join(f"{i + 1}. {s}" for i, s in enumerate(steps)))
-    system = prompts.TOOL_SYSTEM + (prompts.FIX_RULES if prof.fix_rules else "")
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": task + prompts.TOOL_TASK}]
+    enforce = prof.enforce
+    system = (prompts.TOOL_SYSTEM_ENFORCED if enforce else prompts.TOOL_SYSTEM) + (prompts.FIX_RULES if prof.fix_rules else "")
+    messages = [{"role": "system", "content": system},
+                {"role": "user", "content": task + (prompts.TOOL_TASK_ENFORCED if enforce else prompts.TOOL_TASK)}]
     attempts: list[dict] = []
     best, nudges, checked_diff, done = None, 0, None, False
+    rank = check.strict_score if enforce else check.score
+    stats = job.enforcement
+    if enforce:
+        stats.update({"causes": [], "edits_refused_no_cause": 0, "large_edits_refused": 0, "large_edits_justified": [],
+                      "submits_refused": 0, "confirmed_at_check": None, "turns_used": 0, "budget_exhausted": False})
+    causes: list[dict] = []
+    justified: set[str] = set()
     budget = int(prof.num_ctx * 2.6)  # characters, about 3.5 per token, minus room for the answer
 
     def find(name: str):
@@ -94,10 +152,12 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
         record(att, c)
         checked_diff = diff
         job.log(f"  check {att['n']} (turn {step}): {check_line(c)}")
-        if best is None or check.score(c) > check.score(attempts[best].get("check_full")):
+        if best is None or rank(c) > rank(attempts[best].get("check_full")):
             best = att["n"]
-        if check.good_enough(c):
+        if (check.confirmed(c) or (not job.evidence and check.good_enough(c))) if enforce else check.good_enough(c):
             done = True
+            if enforce and check.confirmed(c):
+                stats["confirmed_at_check"] = att["n"]
             return "The bug is fixed: " + check.feedback(c, job.stmts, job.exp, ws.text, job.files) + "\nCall submit."
         new, note = job.page_faults(c, dict(ws.files))
         att["paged_in"] = [e["id"] for e in new]
@@ -111,9 +171,28 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
             return run_check(step)
         if name == "submit":
             out = run_check(step) if ws.diff() and ws.diff() != checked_diff else ""
+            if enforce and not done and job.evidence and step < prof.tool_steps - 1:
+                # not confirmed: the submit is refused while turns remain (ADR 0014)
+                stats["submits_refused"] += 1
+                last = attempts[-1].get("check_full") if attempts and ws.diff() else None
+                state = (f"{last['bug_rows_fixed']} of {last['bug_rows']} bug lines now pass"
+                         if last else "no change has been checked yet")
+                return (out + "\n" + prompts.SUBMIT_REFUSED.format(state=state)).strip()
             done = True
             return (out + "\nSubmitted.").strip()
         fn = _arg(call, "function")
+        if name == "state_cause" and enforce:
+            rec = {k: _arg(call, k).strip() for k in ("function", "observed", "expected", "cause")}
+            missing = [k for k, v in rec.items() if not v]
+            if missing or len(rec["cause"]) < MIN_CAUSE_CHARS:
+                return ("Error: give function, observed, expected and cause; the cause must say which line or "
+                        "value is responsible and why" + (f" (missing: {', '.join(missing)})" if missing else "") + ".")
+            if find(rec["function"]) is None and rec["function"] not in job.allowed:
+                return f"Unknown function {rec['function']!r}; you may name: {', '.join(job.allowed[:-2])}"
+            rec["step"] = step
+            causes.append(rec)
+            stats["causes"].append(rec)
+            return "Root cause recorded. Now make the smallest edit that removes it, then run_check."
         if name == "view_code":
             t = find(fn)
             if t is None:
@@ -125,6 +204,9 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
                     "code": _arg(call, "new") if name == "replace" else _arg(call, "code")}
             if name == "replace" and not edit["search"].strip():
                 return "Error: old is empty; copy the exact lines to change, or use write_function."
+            if enforce and not causes:
+                stats["edits_refused_no_cause"] += 1
+                return "Error: nothing was changed. Call state_cause first: your root-cause hypothesis and its evidence."
             trial = Workspace(read=job.original, files=dict(ws.files))
             try:
                 errors = apply_edits(trial, [edit], job.targets, job.classes, job.members, job.others)
@@ -134,6 +216,22 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
                 return "Error: " + "; ".join(errors) + "\nNothing was changed."
             if trial.files == ws.files:
                 return "That edit changes nothing."
+            t0 = find(fn) if fn not in ("(new method)", "(new function)") else None
+            if enforce and t0 is not None and fn not in justified:
+                # proportion against the ORIGINAL function, so many small edits add up (ADR 0014)
+                try:
+                    before_code, after_code = code_block(job.original, t0)[0], code_block(trial.text, t0)[0]
+                except EditError:
+                    before_code = after_code = ""
+                large, n, total = is_large(before_code, after_code)
+                if large:
+                    why_text = _arg(call, "justification").strip()
+                    if len(why_text) < MIN_CAUSE_CHARS:
+                        stats["large_edits_refused"] += 1
+                        return prompts.LARGE_EDIT.format(n=n, total=total, function=fn, cause=causes[-1]["cause"][:300])
+                    justified.add(fn)
+                    stats["large_edits_justified"].append({"function": fn, "changed": n, "of": total,
+                                                           "justification": why_text[:400]})
             ws.files, ws.log = trial.files, ws.log + trial.log
             t = find(fn) if fn not in ("(new method)", "(new function)") else None
             shown = code_block(ws.text, t)[0] if t else ""
@@ -141,7 +239,9 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
         return f"Unknown tool {name!r}."
 
     for step in range(prof.tool_steps):
-        r = llm.chat(evict(messages, budget), tools=tool_specs(job.allowed), max_tokens=prof.answer_tokens)
+        if enforce:
+            stats["turns_used"] = step + 1
+        r = llm.chat(evict(messages, budget), tools=tool_specs(job.allowed, enforce), max_tokens=prof.answer_tokens)
         calls = r.get("tool_calls") or []
         msg = {"role": "assistant", "content": r.get("content", "")}
         if calls:
@@ -164,4 +264,6 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
             break
     if ws.diff() and ws.diff() != checked_diff:   # edits made but never checked: check them now
         run_check(prof.tool_steps)
+    if enforce:
+        stats["budget_exhausted"] = not done and stats["turns_used"] >= prof.tool_steps
     return attempts, best

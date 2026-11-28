@@ -12,6 +12,11 @@ reproduction can sink the whole fix, so a test is trusted only after the gate.
           an AssertionError (the expected value is not what the buggy code gives) or an error
           raised inside the repository. A test that passes on buggy code tests nothing; one that
           fails in its own code (NameError, SyntaxError, a typo in an API name) is broken.
+  validate (ADR 0014, --validate) a test that passes the gate must also be about the reported bug:
+          it runs the located code (Layer 3's functions), or fails inside the located files, or
+          raises the error the report names. Rejected tests are sent back with the reason and
+          replacements asked for, until MIN_KEPT tests are kept or VALIDATE_ROUNDS rounds are used.
+          Each kept test gets a fingerprint, so the fixing step can tell it reached it unchanged.
 Inputs are only public: the bug report, Layer 3's report, the report's code (trace.json) and
 the located functions' signatures. Output: workspaces/<id>/repro.json.
 """
@@ -27,6 +32,8 @@ ANSWER_TOKENS = 1600
 MAX_TESTS = 5
 REPORT_CHARS = 2200
 BROKEN = ("SyntaxError", "NameError", "ImportError", "ModuleNotFoundError", "IndentationError")
+MIN_KEPT = 2
+VALIDATE_ROUNDS = 3
 
 SYSTEM = """You write small reproduction tests for a bug report, in Python 3.9. You do not fix
 the bug. Each test is a few plain statements ending in one or more `assert` lines that state what
@@ -45,6 +52,12 @@ The report's own code (as runnable statements):
 {code}
 
 {context}Write {n} tests: one or two of kind "report", the rest of kind "variant"."""
+
+REPLACE = """Some tests were rejected:
+{why}
+{kept}Write {n} new tests to replace them. Each must FAIL on the buggy code because of the reported
+bug (its assert does not hold, or the bug's error is raised inside the library), must exercise the
+code the bug is in, and must pass once the bug is fixed. Use only names the report uses."""
 
 RETRY = """None of these tests reproduced the bug on the buggy code:
 {why}
@@ -79,14 +92,57 @@ def gate(run: dict, tests: list[dict]) -> tuple[list[dict], list[dict]]:
             if str(r["error"]).startswith(BROKEN) and not r.get("frames"):
                 rejected.append(t | {"why": f"broken test: {r['error'][:120]}"})
             else:
-                kept.append(t | {"before": r["error"][:200]})
+                kept.append(t | {"before": r["error"][:200],
+                                 "frame_files": sorted({f[0] for f in r.get("frames") or []})})
         else:
             rejected.append(t | {"why": f"fails in the test's own code: {r['error'][:120]}"})
     return kept, rejected
 
 
+def located(agent: dict, index: dict) -> tuple[list, set]:
+    """Layer 3's located code as line ranges ([[file, first, last]]) and its files."""
+    ents = {e["id"]: e for e in index["entities"]}
+    pl = agent.get("problem_location") or {}
+    ids = list(agent.get("edit_locations") or []) + list(pl.get("entities") or [])
+    spans = [ents[i] for i in dict.fromkeys(ids) if i in ents and not ents[i]["is_test"]
+             and ents[i]["kind"] in ("function", "method", "class")]
+    return [[e["file"], e["start_line"], e["end_line"]] for e in spans], {e["file"] for e in spans}
+
+
+def relevance(repo: str, snapshot: Path, kept: list[dict], agent: dict, index: dict,
+              report: str) -> tuple[list[dict], list[dict]]:
+    """(related, unrelated) among tests that passed the gate. Related: it runs located code, or fails
+    inside a located file, or raises an error the report names. With no located code, or when the
+    line run is unavailable, nothing can be told apart and every test counts as related."""
+    ranges, files = located(agent, index)
+    if not kept or not ranges:
+        return kept, []
+    run = check.line_run(repo, snapshot, [t["code"] for t in kept], ranges)
+    if run.get("status") in ("unavailable", None) and not run.get("lines"):
+        return kept, []
+    lines = run.get("lines", {})
+    related, unrelated = [], []
+    for i, t in enumerate(kept):
+        err = str(t.get("before", "")).split(":")[0].strip()
+        if any(lines.get(str(i), {}).values()) or files & set(t.get("frame_files", [])) or \
+                (err and err != "AssertionError" and err in report):
+            related.append(t)
+        else:
+            unrelated.append(t | {"why": "fails without running the code the bug is in, so it does not test "
+                                         "the reported bug: " + str(t.get("before", ""))[:80]})
+    return related, unrelated
+
+
+def _reason(why: str) -> str:
+    for key in ("passes on the buggy code", "broken test", "fails in the test's own code", "fails without running",
+                "did not run", "duplicate"):
+        if why.startswith(key):
+            return key
+    return "other"
+
+
 def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapshot: Path, llm,
-              trace: dict | None = None, n_tests: int = 4, log=print) -> dict:
+              trace: dict | None = None, n_tests: int = 4, log=print, validate: bool = False) -> dict:
     t0 = time.time()
     snapshot = Path(snapshot)
     stmts = (trace or {}).get("code") or []
@@ -111,7 +167,8 @@ def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapsh
                                                        context=context, n=n_tests)}]
     temperature = getattr(llm, "temperature", 0.0)
     kept, rejected, rounds = [], [], 0
-    for rounds in range(1, 3):
+    report = report_text(original_report)
+    for rounds in range(1, (VALIDATE_ROUNDS if validate else 2) + 1):
         if hasattr(llm, "temperature") and rounds > 1:
             llm.temperature = 0.7
         answer = llm.chat(messages, max_tokens=ANSWER_TOKENS, fmt=schema())["content"]
@@ -123,16 +180,41 @@ def reproduce(repo: str, original_report: dict, agent: dict, index: dict, snapsh
                  for i, t in enumerate(tests[:MAX_TESTS])]
         run = check.report_run(repo, snapshot, [t["code"] for t in tests]) if tests else {"statements": []}
         k, r = gate(run, tests)
+        if validate:
+            k, unrelated = relevance(repo, snapshot, k, agent, index, report)
+            r += unrelated
+            from autose.patch.loop import fingerprint
+            seen = {x["fingerprint"] for x in kept}
+            fresh = []
+            for t in k:
+                fp = fingerprint(t["code"])
+                if fp in seen:
+                    r.append(t | {"why": "duplicate of a test already kept"})
+                else:
+                    seen.add(fp)
+                    fresh.append(t | {"fingerprint": fp, "round": rounds})
+            k = fresh
         kept += k
         rejected += r
         log(f"  round {rounds}: {len(tests)} written, {len(k)} kept, "
             f"rejected: {[x['why'][:40] for x in r][:4]}")
-        if kept or not tests and rounds > 1:
+        if validate:
+            if len(kept) >= MIN_KEPT or (not tests and rounds > 1):
+                break
+        elif kept or not tests and rounds > 1:
             break
         why = "\n".join(f"- {x['name']}: {x['why']}" for x in r[:5]) or "- the answer had no tests"
-        messages = messages + [{"role": "assistant", "content": answer},
-                               {"role": "user", "content": RETRY.format(why=why, n=n_tests)}]
+        if validate and kept:
+            have = "These tests were kept (do not repeat them):\n" + "\n".join(f"- {x['name']}" for x in kept) + "\n"
+            follow = REPLACE.format(why=why, kept=have, n=max(2, n_tests - len(kept)))
+        else:
+            follow = RETRY.format(why=why, n=n_tests)
+        messages = messages + [{"role": "assistant", "content": answer}, {"role": "user", "content": follow}]
     if hasattr(llm, "temperature"):
         llm.temperature = temperature
-    return {"status": "ok" if kept else "none_kept", "kept": kept, "rejected": rejected, "rounds": rounds,
+    extra = {}
+    if validate:
+        import collections
+        extra = {"validated": True, "rejected_by_reason": dict(collections.Counter(_reason(x["why"]) for x in rejected))}
+    return {"status": "ok" if kept else "none_kept", "kept": kept, "rejected": rejected, "rounds": rounds, **extra,
             "usage": dict(getattr(llm, "usage", {})), "seconds": round(time.time() - t0, 1)}

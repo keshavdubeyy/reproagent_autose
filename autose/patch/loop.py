@@ -215,6 +215,9 @@ class Job:
     hot: dict = field(default_factory=dict)        # entity id -> lines that ran when the example failed
     repro_tests: int = 0                           # reproduction tests at the end of stmts
     baseline: set = field(default_factory=set)     # functions that run for trivial use of the library (trace)
+    evidence: int = 0                              # lines that show the bug on the original code
+    frozen: list = field(default_factory=list)     # fingerprints of the reproduction tests used (ADR 0014)
+    enforcement: dict = field(default_factory=dict)  # what the enforcing tool mode refused or recorded
     _suspects: object = None
 
     def original(self, f: str) -> str:
@@ -339,7 +342,10 @@ def prepare(repo, original_report, agent, index, snapshot, prof, trace, log, rep
     stmts = list((trace or {}).get("code") or report_statements(original_report))
     # the reproduction stage's kept tests (autose/repro): each fails on the buggy code, so a patch that
     # makes one pass counts as fixing it, like the report's own failing lines
-    tests = [t["code"] for t in (repro or {}).get("kept", [])] if prof.repro else []
+    kept = list((repro or {}).get("kept", [])) if prof.repro else []
+    if prof.enforce:   # a test changed after the reproduction stage validated it is not used (ADR 0014)
+        kept = [t for t in kept if t.get("fingerprint", fingerprint(t["code"])) == fingerprint(t["code"])]
+    tests = [t["code"] for t in kept]
     if tests:
         log(f"  reproduction tests: {len(tests)}")
     stmts += tests
@@ -353,7 +359,15 @@ def prepare(repo, original_report, agent, index, snapshot, prof, trace, log, rep
                exp, obs, before, tfiles, tests_before, report_text(original_report, prof.report_chars),
                diagnosis_text(agent, new_methods, prof.diagnosis_chars), log)
     job.repro_tests = len(tests)
+    job.evidence = len(check.failing_statements(before, exp, obs)[0])
+    job.frozen = [fingerprint(c) for c in tests]
     return job
+
+
+def fingerprint(code: str) -> str:
+    """A reproduction test's identity: once validated, the same text must reach the fixing step."""
+    import hashlib
+    return hashlib.sha256(code.encode("utf-8")).hexdigest()[:16]
 
 
 def summarise(job: Job, attempts: list, best, steps: list, llm, t0: float) -> dict:
@@ -365,6 +379,9 @@ def summarise(job: Job, attempts: list, best, steps: list, llm, t0: float) -> di
             "new_methods": job.new_methods, "statements": len(job.stmts),
             "tests_before": len(job.tests_before.get("tests", {})), "best": best,
             "verified": bool(chosen and chosen.get("score") and check.good_enough(chosen.get("check"))),
+            "confirmed": bool(chosen and check.confirmed(chosen.get("check"))),
+            "evidence_lines": job.evidence, "tests_frozen": job.frozen,
+            **({"enforcement": job.enforcement} if job.prof.enforce else {}),
             "diff": chosen["diff"] if chosen else "", "attempts": attempts, "usage": dict(llm.usage),
             "seconds": round(time.time() - t0, 1)}
 

@@ -63,6 +63,39 @@ Use the tools to fix it: edit, then run_check."""
 
 TOOL_NUDGE = """Use a tool: replace or write_function to edit, run_check to test, submit to finish."""
 
+# ADR 0014: the enforcing tool mode (profile.enforce)
+TOOL_SYSTEM_ENFORCED = """You fix bugs in a Python repository with tools. Tools: view_code (read a function),
+state_cause (your root-cause hypothesis), replace (exact existing lines -> new lines, inside one
+function; the usual edit), write_function (a complete new version of a function, or a new method /
+helper), run_check (runs the bug report's example, the bug's reproduction tests and the existing
+tests on your current code), submit (finish).
+Work like this:
+1. Read the code. Call state_cause: which function, what it does now, what it should do, and which
+   line or value causes it, with the evidence. No edit is accepted before this. If a check later
+   shows you were wrong, state a new cause.
+2. Make the smallest change that removes that cause. Rewriting most of a function needs a
+   justification; it is refused otherwise.
+3. run_check, read what still fails, fix it, run_check again.
+4. submit is accepted only once run_check confirms the fix: every line that showed the bug passes,
+   nothing else breaks. Until then, keep fixing.
+Python 3.9; import inside a function what it newly needs; no tests or prints; do not rename
+existing functions. Copy `old` exactly from the code shown. Say in one sentence what you are doing
+before each tool call."""
+
+TOOL_TASK_ENFORCED = """
+
+Use the tools to fix it: view_code, state_cause, then edit and run_check."""
+
+SUBMIT_REFUSED = """Not submitted: the fix is not confirmed yet ({state}). Every line that showed the
+bug must pass and nothing else may break. Read the last check, state a new cause if yours was wrong,
+change the code and run_check again. When the turns run out, your best checked version is kept."""
+
+LARGE_EDIT = """Error: nothing was changed. This edit changes {n} of the {total} lines of {function},
+more than the cause you stated seems to need:
+  {cause}
+Make a smaller change that removes that cause, or repeat this edit with `justification` saying why
+the cause needs this much of the function changed."""
+
 STEPS = """
 
 Your plan for the fix (follow it unless the code shows it is wrong):

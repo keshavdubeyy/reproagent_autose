@@ -43,7 +43,9 @@ class Embedder:
                 self.cache = dict(zip(z["keys"].tolist(), z["vectors"]))
 
     def _embed(self, texts: list[str]) -> np.ndarray:
-        body = json.dumps({"model": self.model, "input": texts, "truncate": True}).encode()
+        # num_gpu 99: every layer on the GPU. Left to itself Ollama has put this model on the CPU (ADR 0013).
+        body = json.dumps({"model": self.model, "input": texts, "truncate": True,
+                           "options": {"num_gpu": 99}}).encode()
         req = urllib.request.Request(f"{self.url}/api/embed", data=body, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=600) as r:
             vecs = np.asarray(json.load(r)["embeddings"], dtype="float32")

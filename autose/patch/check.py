@@ -169,6 +169,10 @@ def compare(before: dict, after: dict, expected: str = "", observed: str = "",
         # frames) is usually just an incomplete example
         was_bug = not x["ok"] and (bool(x.get("frames")) or not str(x["error"]).startswith(WEAK_ERRORS))
         row = {"i": i, "before": x["error"] or sx, "after": y["error"] or sy}
+        # a line that shows the bug on the original code (the definition failing_statements uses):
+        # confirmed() needs every one of them to work after the patch
+        if was_bug or (x["ok"] and observed and _appears(sx, observed) and not _appears(sx, expected)):
+            row["was_bug"] = True
         if not y["ok"] and y.get("frames"):
             row["frames"] = [f[:2] for f in y["frames"][-6:]]  # [file, line], innermost last
         if was_bug and y["ok"]:
@@ -198,6 +202,8 @@ def compare(before: dict, after: dict, expected: str = "", observed: str = "",
                 (y["ok"] and observed and _appears(sx, observed) and not row.get("expected")
                  and not _appears(sy, expected)):
             row["wrong"] = True
+        if row.get("was_bug") and y["ok"] and not row.get("wrong"):
+            row["bug_gone"] = True
         rows.append(row)
     tb, ta = (tests_before or {}).get("tests", {}), (tests_after or {}).get("tests", {})
     # a test missing after the patch only counts when its module no longer imports (a time-out
@@ -211,6 +217,8 @@ def compare(before: dict, after: dict, expected: str = "", observed: str = "",
             "still_observed": still_obs,
             "same_error": sum(1 for r in rows if r.get("same_error")), "rows": rows,
             "wrong": [r["i"] for r in rows if r.get("wrong")],
+            "bug_rows": sum(1 for r in rows if r.get("was_bug")),
+            "bug_rows_fixed": sum(1 for r in rows if r.get("bug_gone")),
             "tests_run": len(ta), "regressions": regressions, "newly_pass": newly_pass,
             "regression_errors": {t: ta.get(t, "")[:200] for t in regressions[:5]}}
 
@@ -228,6 +236,23 @@ def good_enough(c: dict | None) -> bool:
     # to stop: any change does that
     return bool(c) and not c["regressions"] and not c["broke"] and (c["fixed"] or c["expected"]) \
         and not c["same_error"] and not c["still_observed"]
+
+
+def confirmed(c: dict | None) -> bool:
+    """The strict test of a fix (ADR 0014): EVERY line that showed the bug on the original code (the
+    report's failing lines and the kept reproduction tests) now runs and gives no wrong result,
+    nothing that worked is newly broken, and no existing test regressed. good_enough() asks less:
+    one line fixed and none still raising the same error, so a line that now fails differently passes."""
+    return bool(c) and c.get("bug_rows", 0) > 0 and c["bug_rows_fixed"] == c["bug_rows"] \
+        and not c["regressions"] and not c["broke"] and not c["still_observed"]
+
+
+def strict_score(c: dict | None) -> tuple:
+    """Higher is better, for the enforcing mode: a confirmed fix first, then score()'s order with the
+    share of bug lines fixed ahead of the looser evidence, so a later, worse attempt never wins."""
+    if not c:
+        return (0,)
+    return (1, int(confirmed(c)), -len(c["regressions"]), -c["broke"], c.get("bug_rows_fixed", 0)) + score(c)[3:]
 
 
 def feedback(c: dict, statements: list[str], expected: str, source=None, files=()) -> str:

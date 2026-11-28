@@ -24,7 +24,8 @@ class Profile:
     name: str
     max_params_b: float        # used for models up to this size (billions of parameters)
     num_ctx: int               # context window asked of Ollama
-    num_gpu: int | None        # layers on the GPU (99 = all; None = let Ollama split GPU/CPU)
+    num_gpu: int | None        # layers on the GPU (99 = all, the default for every profile: ADR 0013;
+                               # None = let Ollama split GPU/CPU)
     max_attempts: int
     plan: bool
     build_on_best: bool
@@ -42,6 +43,8 @@ class Profile:
     alt_locations: int = 2      # with candidates: how many go one each to the next suspect locations
     line_hints: bool = True     # show the located lines that ran when the report's example failed
     repro: bool = True          # add the reproduction stage's kept tests (repro.json) to the checks
+    enforce: bool = False       # tool mode: enforce the fix invariants of ADR 0014 (a stated root cause
+                                # before editing, proportionate edits, no submit before a confirmed fix)
 
 
 PROFILES = {
@@ -49,9 +52,9 @@ PROFILES = {
     # edits are applied as far as they go and the rest reported back.
     "slm4": Profile("slm4", 5, 8192, 99, 4, False, False, False, 2200, 1200, 7000, 3000, 2500, 0.7, "json"),
     # 8B: more context; a partly-right patch is kept and improved instead of rewritten.
-    "slm8": Profile("slm8", 10, 12288, None, 4, False, True, True, 3000, 1600, 10000, 4500, 3000, 0.6, "tools", 14),
+    "slm8": Profile("slm8", 10, 12288, 99,4, False, True, True, 3000, 1600, 10000, 4500, 3000, 0.6, "tools", 14),
     # 14B: plans first, builds on its partial fixes, sees most of the code.
-    "slm14": Profile("slm14", 20, 16384, None, 5, True, True, True, 4000, 2000, 14000, 6000, 4000, 0.5, "tools", 18),
+    "slm14": Profile("slm14", 20, 16384, 99,5, True, True, True, 4000, 2000, 14000, 6000, 4000, 0.5, "tools", 18),
 }
 
 

@@ -96,7 +96,9 @@ def interpreter(repo: str, snapshot: Path | None = None) -> Path | None:
     if not name:
         return None
     exe = ENVS / name / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    return exe if exe.exists() else None
+    # absolute: the sandbox runs with a scratch working directory, where a relative path does not resolve
+    # (absolute(), not resolve(): following a venv's python symlink would leave the venv)
+    return exe.absolute() if exe.exists() else None
 
 
 def run_statements(snapshot: Path, statements: list[str], preamble: list[str], baseline: list[str],

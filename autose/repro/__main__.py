@@ -29,6 +29,9 @@ def main() -> int:
     ap.add_argument("--model", default="qwen3:4b")
     ap.add_argument("--tests", type=int, default=4, help="tests asked for per round")
     ap.add_argument("--skip-existing", action="store_true")
+    ap.add_argument("--validate", action="store_true",
+                    help="also reject tests unrelated to the located code and ask for replacements (ADR 0014)")
+    ap.add_argument("--out", help="write <out>/<id>/repro.json instead of workspaces/<id>/ (inputs still from workspaces)")
     a = ap.parse_args()
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
     ids = list(a.instance or []) + sorted(i for i, b in bugs.items() if a.repo and b["repo"] in a.repo)
@@ -36,7 +39,7 @@ def main() -> int:
         ap.error("give --instance or --repo")
     for iid in ids:
         ws = WORKSPACES / iid
-        out = ws / "repro.json"
+        out = (Path(a.out) / iid if a.out else ws) / "repro.json"
         if a.skip_existing and out.exists():
             continue
         if not (ws / "agent_report.json").exists():
@@ -51,11 +54,12 @@ def main() -> int:
         print(f"{iid}:", flush=True)
         try:
             res = reproduce(bugs[iid]["repo"], bugs[iid]["bug_report"], agent, index, PUBLIC / "code" / iid, llm,
-                            trace, a.tests, log=lambda m: print(m, flush=True))
+                            trace, a.tests, log=lambda m: print(m, flush=True), validate=a.validate)
         except Exception as e:
             res = {"status": "error", "error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc(),
                    "kept": [], "rejected": []}
         del index
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps({"instance_id": iid, "model": a.model} | res, indent=1, ensure_ascii=False),
                        encoding="utf-8")
         print(f"{iid}: {res['status']} kept={len(res['kept'])} rejected={len(res['rejected'])} {time.time() - t:.0f}s",
