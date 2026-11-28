@@ -247,6 +247,48 @@ def confirmed(c: dict | None) -> bool:
         and not c["regressions"] and not c["broke"] and not c["still_observed"]
 
 
+ENV_ERRORS = ("OptionError", "FileNotFoundError", "ModuleNotFoundError", "ImportError", "PermissionError")
+VERDICTS = ("confirmed", "partial", "inconclusive", "not_fixed")
+
+
+def exclusions(before: dict, lines_run: dict | None, expected: str = "", observed: str = "") -> dict[int, str]:
+    """Bug lines that cannot judge a fix, from public evidence on the ORIGINAL code only:
+      environment  it fails there with an environment error (a missing file, module or option), so it
+                   stops before the bug's code decides anything
+      unreached    it runs none of the located code (lines_run: line_run() over the located ranges), so
+                   a fix there cannot change it
+    Returns {statement index: reason}. Without line coverage (lines_run None) only environment applies."""
+    bad, _ = failing_statements(before, expected, observed)
+    recs = {r["i"]: r for r in before.get("statements", [])}
+    out = {}
+    for i in bad:
+        err = str(recs.get(i, {}).get("error") or "")
+        if err.startswith(ENV_ERRORS):
+            out[i] = "environment"
+        elif lines_run is not None and not any((lines_run.get(str(i)) or {}).values()):
+            out[i] = "unreached"
+    return out
+
+
+def verdict(c: dict | None, excluded: dict[int, str] | None = None) -> str:
+    """Four-state verdict (ADR 0015 draft): the bug lines that can judge a fix (all bug lines minus `excluded`)
+      inconclusive  none is left: nothing here can tell whether the patch fixes the bug
+      not_fixed     an existing test regressed, a working line broke, or no judging line is fixed
+      partial       some judging lines are fixed, not all
+      confirmed     every judging line is fixed and nothing else broke
+    check.confirmed() is the old, all-or-nothing rule over every bug line; it is kept for comparison."""
+    if not c:
+        return "not_fixed"
+    excluded = excluded or {}
+    judging = [r for r in c["rows"] if r.get("was_bug") and r["i"] not in excluded]
+    if not judging:
+        return "inconclusive"
+    if c["regressions"] or c["broke"]:
+        return "not_fixed"
+    gone = sum(1 for r in judging if r.get("bug_gone"))
+    return "confirmed" if gone == len(judging) else "partial" if gone else "not_fixed"
+
+
 def strict_score(c: dict | None) -> tuple:
     """Higher is better, for the enforcing mode: a confirmed fix first, then score()'s order with the
     share of bug lines fixed ahead of the looser evidence, so a later, worse attempt never wins."""

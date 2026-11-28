@@ -74,7 +74,11 @@ PUBLIC = Path("benchmarks/swe_bench_lite/public")
 HARNESS = Path("benchmarks/swe_bench_lite/private/swebench_harness.json")
 WORKSPACES = Path("workspaces")
 OUT = Path("results/check_eval.json")
-ENV_ERRORS = ("OptionError", "FileNotFoundError", "ModuleNotFoundError", "ImportError", "PermissionError")
+ENV_ERRORS = check.ENV_ERRORS
+# the repaired check's rules, measured one at a time and together (check.verdict); "none" is the four-state
+# verdict with no line excluded, so the verdict's own effect shows apart from the exclusions
+RULE_SETS = {"none": (), "environment": ("environment",), "unreached": ("unreached",),
+             "both": ("environment", "unreached")}
 
 
 def patched_files(snapshot: Path, diff: str) -> dict[str, str]:
@@ -123,7 +127,10 @@ def judge(job, files: dict[str, str], test_patch: str = "") -> dict:
         reasons["breaks_working"] = c["broke"]
     if not c["bug_rows"]:
         reasons["no_bug_lines"] = 1
+    excl = job.exclusions() if hasattr(job, "exclusions") else {}
+    verdicts = {name: check.verdict(c, {i: r for i, r in excl.items() if r in rules}) for name, rules in RULE_SETS.items()}
     return {"confirmed": bool(check.confirmed(c)), "good_enough": bool(check.good_enough(c)),
+            "verdicts": verdicts, "exclusions": {str(i): r for i, r in excl.items()},
             "bug_rows": c["bug_rows"], "bug_rows_fixed": c["bug_rows_fixed"],
             "report_bug_rows": sum(r["was_bug"] and r["kind"] == "report" for r in rows),
             "repro_bug_rows": sum(r["was_bug"] and r["kind"] == "repro" for r in rows),
@@ -326,9 +333,101 @@ def discriminate_main(ids: list[str], sources: list[str], repro_from: str | None
     return 0
 
 
+def matrix(rows: list[dict], accept) -> dict:
+    """Confusion counts and rates of `accept(row)` against row['resolved'] (the official verdict)."""
+    n = collections.Counter(("tp" if r["resolved"] else "fp") if accept(r) else ("fn" if r["resolved"] else "tn")
+                            for r in rows)
+    tp, fp, fn, tn = (n[k] for k in ("tp", "fp", "fn", "tn"))
+    div = lambda a, b: round(a / b, 4) if b else None
+    return {"tp": tp, "fp": fp, "fn": fn, "tn": tn, "precision": div(tp, tp + fp), "recall": div(tp, tp + fn),
+            "specificity": div(tn, tn + fp)}
+
+
+def rejudge_main(repro_map: dict[str, str], discrimination: str | None, name: str, profile: str) -> int:
+    """Re-run the check on every patch of Experiment B (and C) and record the old verdict next to the repaired
+    one (check.verdict under each RULE_SETS), against the official verdict already stored. No Docker."""
+    bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}
+    harness = {r["instance_id"]: r for r in json.loads(HARNESS.read_text(encoding="utf-8"))}
+    runs = json.loads(Path("results/layer4_eval.json").read_text(encoding="utf-8"))["runs"]
+    allruns = json.loads(OUT.read_text(encoding="utf-8"))
+    prof = replace(PROFILES[profile], enforce=True)
+    load = lambda p: json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+    jobs: dict = {}
+
+    def job_for(iid, repro_dir):
+        key = (iid, repro_dir)
+        if key not in jobs:
+            ws = WORKSPACES / iid
+            jobs[key] = prepare(bugs[iid]["repo"], bugs[iid]["bug_report"], load(ws / "agent_report.json"),
+                                load(ws / "repository_index.json"), PUBLIC / "code" / iid, prof, load(ws / "trace.json"),
+                                lambda m: None, load(Path(repro_dir) / iid / "repro.json"))
+        return jobs[key]
+
+    def one(iid, repro_dir, diff, base: dict) -> dict:
+        try:
+            r = judge(job_for(iid, repro_dir), patched_files(PUBLIC / "code" / iid, diff), harness[iid].get("test_patch", ""))
+        except ValueError as e:
+            return base | {"error": str(e)[:200]}
+        return base | {"old_confirmed": r["confirmed"], "old_good_enough": r["good_enough"], "verdicts": r["verdicts"],
+                       "exclusions": r["exclusions"], "bug_lines": f"{r['bug_rows_fixed']}/{r['bug_rows']}"}
+
+    out_b = []
+    for rec in allruns.get("agreement", {}).get("records", []):
+        if "outcome" not in rec or rec["label"] not in repro_map:
+            continue
+        iid = rec["instance_id"]
+        diff = (Path(runs[rec["label"]].get("patches") or "workspaces") / iid / "patch.diff").read_text(encoding="utf-8")
+        base = {"label": rec["label"], "instance_id": iid, "patch_sha1": rec["patch_sha1"],
+                "check_rule": rec["check_rule"], "recorded_accept": rec["check_says_fixed"],
+                "resolved": rec["officially_resolved"]}
+        row = one(iid, repro_map[rec["label"]], diff, base)
+        if "error" not in row:
+            # does the re-run reproduce the verdict the run recorded? (the run's own rule)
+            row["old_accept"] = row["old_confirmed"] if rec["check_rule"] == "confirmed" else row["old_good_enough"]
+        out_b.append(row)
+        print(f"B {iid} [{rec['label']}]: old={row.get('old_accept')} new={row.get('verdicts', {}).get('both')} "
+              f"official={row['resolved']}", flush=True)
+    out_c = []
+    if discrimination:
+        disc = allruns["discrimination"][discrimination]
+        for iid, rows in disc["instances"].items():
+            by_sha = {c["patch_sha1"]: c for c in candidates(iid, [Path(s) for s in disc["sources"]], harness[iid]["patch"])}
+            for g in rows:
+                c = by_sha.get(g["patch_sha1"])
+                if c is None or g.get("resolved") is None:
+                    continue
+                row = one(iid, disc["repro_from"], c["diff"], {"instance_id": iid, "kind": g["kind"],
+                                                               "patch_sha1": g["patch_sha1"], "resolved": g["resolved"]})
+                if "error" not in row:
+                    row["old_accept"] = row["old_confirmed"]
+                out_c.append(row)
+                print(f"C {iid} {g['kind']}: old={row.get('old_accept')} new={row.get('verdicts', {}).get('both')} "
+                      f"official={g['resolved']}", flush=True)
+    ok_b = [r for r in out_b if "error" not in r]
+    ok_c = [r for r in out_c if "error" not in r]
+    summary = {"experiment_b": {"patches": len(ok_b), "errors": len(out_b) - len(ok_b),
+                                "old_recorded": matrix(ok_b, lambda r: r["recorded_accept"]),
+                                "old_rerun": matrix(ok_b, lambda r: r["old_accept"]),
+                                "rerun_reproduces_recorded": sum(r["old_accept"] == r["recorded_accept"] for r in ok_b)},
+               "experiment_c": {"patches": len(ok_c), "old_rerun": matrix(ok_c, lambda r: r["old_accept"])}}
+    for exp, rows in (("experiment_b", ok_b), ("experiment_c", ok_c)):
+        for rs in RULE_SETS:
+            summary[exp][f"new_{rs}"] = matrix(rows, lambda r, rs=rs: r["verdicts"][rs] == "confirmed") | {
+                "states": {f"{v}|{'resolved' if res else 'not'}": sum(1 for r in rows if r["verdicts"][rs] == v
+                                                                   and r["resolved"] == res)
+                           for v in check.VERDICTS for res in (True, False)}}
+    allruns.setdefault("repair", {})[name] = {"repro_map": repro_map, "discrimination": discrimination,
+                                              "summary": summary, "experiment_b": out_b, "experiment_c": out_c}
+    OUT.write_text(json.dumps(allruns, indent=1), encoding="utf-8")
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["gold", "agreement", "discriminate"], default="gold")
+    ap.add_argument("--mode", choices=["gold", "agreement", "discriminate", "rejudge"], default="gold")
+    ap.add_argument("--repro-map", nargs="*", default=[], help="rejudge mode: label=folder of <id>/repro.json, per run")
+    ap.add_argument("--discrimination", help="rejudge mode: also re-judge this discrimination label's patches")
     ap.add_argument("--sources", nargs="*", default=[], help="discriminate mode: run folders of <id>/patch_report.json")
     ap.add_argument("--labels", nargs="*", help="agreement mode: layer4_eval labels (default: all)")
     ap.add_argument("--ids", nargs="*")
@@ -338,6 +437,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.mode == "agreement":
         return agreement_main(a.labels)
+    if a.mode == "rejudge":
+        return rejudge_main(dict(m.split("=", 1) for m in a.repro_map), a.discrimination, a.label, a.profile)
     if a.mode == "discriminate":
         return discriminate_main(a.ids or [], a.sources, a.repro_from, a.label, a.profile)
     bugs = {b["instance_id"]: b for b in json.loads((PUBLIC / "bug_reports.json").read_text(encoding="utf-8"))}

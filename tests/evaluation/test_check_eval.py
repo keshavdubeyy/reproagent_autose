@@ -49,6 +49,30 @@ def test_an_off_target_test_makes_the_correct_fix_fail_and_is_named(repo):
     assert bad[0]["kind"] == "repro" and bad[0]["before"] == bad[0]["after"]
 
 
+ENV_LINE = "open('settings_that_are_not_there.toml').read()"
+
+
+def test_the_repaired_verdict_excludes_unreached_and_environment_lines_one_rule_at_a_time(repo):
+    job = _job(repo, [ON_TARGET, OFF_TARGET, ENV_LINE])
+    assert job.exclusions() == {3: "unreached", 4: "environment"}   # 0-1 report lines, 2 on-target, 3 shape, 4 env
+    r = check_eval.judge(job, check_eval.patched_files(repo, FIX))
+    assert not r["confirmed"]                                         # the old rule: every bug line must pass
+    assert r["verdicts"] == {"none": "partial", "environment": "partial", "unreached": "partial", "both": "confirmed"}
+    wrong = check_eval.judge(job, check_eval.patched_files(repo, WRONG))
+    assert wrong["verdicts"]["both"] == "not_fixed"                   # excluding lines never rescues a wrong fix
+
+
+def test_nothing_left_to_judge_is_inconclusive_not_confirmed(repo):
+    r = check_eval.judge(_job(repo, [OFF_TARGET]), check_eval.patched_files(repo, FIX))
+    # the off-target test is excluded; the report's own line still judges, and the fix passes it
+    assert r["verdicts"] == {"none": "partial", "environment": "partial", "unreached": "confirmed", "both": "confirmed"}
+    from autose.patch import check
+    c = {"rows": [{"i": 0, "was_bug": True, "bug_gone": False}], "regressions": [], "broke": 0}
+    assert check.verdict(c, {0: "unreached"}) == "inconclusive"
+    assert check.verdict(c, {}) == "not_fixed"
+    assert check.verdict(c | {"rows": [{"i": 0, "was_bug": True, "bug_gone": True}], "regressions": ["t"]}) == "not_fixed"
+
+
 def test_a_regression_in_a_test_the_official_fix_updates_is_told_apart():
     job = type("J", (), {"stmts": [], "repro_tests": 0, "check": lambda self, f: {
         "rows": [], "regressions": ["t.py::test_old", "t.py::test_other"], "broke": 0, "bug_rows": 0,

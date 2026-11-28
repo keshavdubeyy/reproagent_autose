@@ -220,6 +220,7 @@ class Job:
     enforcement: dict = field(default_factory=dict)  # what the enforcing tool mode refused or recorded
     trajectory: dict = field(default_factory=dict)   # tool mode: every turn, its tool calls and their outcome
     _suspects: object = None
+    _exclusions: object = None
 
     def original(self, f: str) -> str:
         return (self.snapshot / f).read_text(encoding="utf-8")
@@ -271,6 +272,17 @@ class Job:
                 self.hot[t["id"]] = pick
         if self.hot:
             self.log(f"  line hints: {[(k.split(':')[-1], v[:6]) for k, v in self.hot.items()]}")
+
+    def exclusions(self) -> dict[int, str]:
+        """Bug lines that cannot judge a fix (check.exclusions), from one line-coverage run of the report's
+        code and the reproduction tests over the located code, on the original snapshot. Computed once."""
+        if self._exclusions is None:
+            spans = [[t["file"], t["start_line"], t["end_line"]] for t in self.targets
+                     if t["kind"] in ("function", "method", "class")]
+            run = check.line_run(self.repo, self.snapshot, self.stmts, spans) if spans and self.stmts else {}
+            lines = run.get("lines") if run.get("status") not in (None, "unavailable") else None
+            self._exclusions = check.exclusions(self.before, lines, self.exp, self.obs)
+        return self._exclusions
 
     def check(self, files: dict) -> dict:
         after = check.report_run(self.repo, self.snapshot, self.stmts, files)
