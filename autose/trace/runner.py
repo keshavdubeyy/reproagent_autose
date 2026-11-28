@@ -88,7 +88,8 @@ REPOS.update({
     "astropy/astropy": {"docker": True, "preamble": ["import numpy as np"], "baseline": [], "test_runner": "pytest"},
     "psf/requests": {"docker": True, "preamble": [], "baseline": [], "test_runner": "pytest"},
     "pylint-dev/pylint": {"docker": True, "preamble": [], "baseline": [], "test_runner": "pytest"},
-    "pydata/xarray": {"docker": True, "preamble": ["import numpy as np", "import pandas as pd", "import xarray as xr"],
+    "pydata/xarray": {"docker": True, "preamble": ["import numpy as np", "import pandas as pd", "import xarray",
+                                                "import xarray as xr"],
                       "baseline": [], "test_runner": "pytest"},
 })
 

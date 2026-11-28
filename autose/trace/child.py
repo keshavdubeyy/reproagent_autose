@@ -224,6 +224,15 @@ g = {"__name__": "__main__"}
 real_stdout = sys.stdout
 
 
+def _module(body):
+    """ast.Module for this interpreter: Python 3.8+ also takes type_ignores, 3.6 and 3.7 only the body
+    (SWE-bench images of older scikit-learn and Django versions run 3.6)."""
+    try:
+        return ast.Module(body, [])
+    except TypeError:
+        return ast.Module(body)
+
+
 def run(code, i, target):
     """Run one top-level statement; an expression's repr is taken too (as a doctest would show it)."""
     rec = {"i": i, "ok": True, "error": None, "frames": [], "value": None, "out": ""}
@@ -245,7 +254,7 @@ def run(code, i, target):
                     if DISPLAY and hasattr(value, "_repr_png_"):
                         value._repr_png_()   # as a notebook shows it: seaborn.objects draws only now
             else:
-                exec(compile(ast.Module([node], []), "<report>", "exec"), g)
+                exec(compile(_module([node]), "<report>", "exec"), g)
         except BaseException as e:  # noqa: B902 - report code may raise anything, even SystemExit
             current[0] = None
             tb = traceback.extract_tb(e.__traceback__)
