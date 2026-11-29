@@ -14,8 +14,8 @@ model running on your own GPU.
 ![Resolved](https://img.shields.io/badge/resolved-49%2F295%20%2816.6%25%29-2ea44f)
 ![Grading](https://img.shields.io/badge/grading-official%20SWE--bench%20in%20Docker-2496ED?logo=docker&logoColor=white)
 
-[How it works](#how-it-works) · [Results](#results) · [Quick start](#quick-start) ·
-[Evaluation](#evaluation) · [Limitations](#limitations)
+[Submission guide](#submission-guide) · [How it works](#how-it-works) · [Results](#results) ·
+[Quick start](#quick-start) · [Demo](#demo) · [Evaluation](#evaluation) · [Limitations](#limitations)
 
 </div>
 
@@ -40,6 +40,27 @@ Autose answers it with three ideas:
 > Course project for **Autonomous Software Engineering (AutoSE)**, *Build Your Own Harness*.
 > Team: Keshav Dubey, Rishabh Singh, Aasritha Kalluri. The brief is in
 > [docs/course/project-brief.md](docs/course/project-brief.md).
+
+---
+
+## Submission guide
+
+Where to find each part of the final submission that the [course brief](docs/course/project-brief.md) asks for:
+
+| The brief asks for | Where it is | Status |
+|---|---|:--:|
+| Source code | [autose/](autose/), one package per layer ([layout](#repository-layout)) | ✅ |
+| Configuration | [Configuration](#configuration): CLI flags, model profiles, environment variables, [pyproject.toml](pyproject.toml) | ✅ |
+| Relevant tests | [Testing](#testing): 110 unit tests in [tests/](tests/), no model or GPU needed | ✅ |
+| Setup and execution documentation | [Quick start](#quick-start) and [Running the pipeline at scale](#running-the-pipeline-at-scale) | ✅ |
+| Evaluation: experimental setup | [Evaluation](#evaluation), [docs/final-summary.md](docs/final-summary.md) and the run scripts in [runs/](runs/) | ✅ |
+| Evaluation: results | [Results](#results); metrics in [results/](results/), every patch and trajectory in [runs/](runs/) | ✅ |
+| Evaluation: comparisons | [Run history across model sizes](#run-history-across-model-sizes), retrieval signals, agents vs. retrieval, self-test v2 vs. v3 | ✅ |
+| Evaluation: failures and limitations | [Where bugs are lost](#where-bugs-are-lost), [Limitations](#limitations), [docs/fixer-trajectory-report.md](docs/fixer-trajectory-report.md) | ✅ |
+| Reproducible demonstration on representative tasks | [Demo](#demo): a live demo server and recorded demo sessions | ✅ · 🎬 video *coming soon* |
+| GitHub repository | https://github.com/keshavdubeyy/reproagent_autose | ✅ |
+| Final report (ACM format, at most 8 pages): contribution, design decisions, evidence | [Key design decisions](#key-design-decisions) summarises it here · 📄 report *coming soon* | ⏳ |
+| Disclosure of AI tool use | [Use of AI tools](#use-of-ai-tools) | ⏳ |
 
 ---
 
@@ -202,6 +223,30 @@ tests:
 
 On the 41 hard bugs that the first 14B run failed, v3 fixed 2 (v2 fixed 1) in 539 turns instead of 688.
 
+### Run history across model sizes
+
+Every Layer 4 run graded with the official hidden tests (`results/layer4_eval.json`). The runs use different bug
+sets, so compare rows that have the same set.
+
+| Model | Run (label) | Bugs | Resolved | | Run outputs |
+|---|---|--:|--:|---|---|
+| qwen3:4b | pilot, JSON edits (`l4_4b_json`) | 6 | 2 | `██████▋░░░░░░░░░░░░░` 33% | scores only |
+| qwen3:8b | pilot (`l4_8b`) | 6 | 2 | `██████▋░░░░░░░░░░░░░` 33% | scores only |
+| qwen3:4b | A/B: baseline · fix rules · sampling · repro tests (`l4_ab_*`) | 19 | 2 · 0 · 2 · 1 | | scores only |
+| qwen3:4b | frozen 4B setup, 8 voted candidates (`final`) | 52 | 6 | `██▎░░░░░░░░░░░░░░░░░` 11.5% | scores only |
+| qwen3:4b | candidates v2 (`v2`) | 52 | 5 | `█▉░░░░░░░░░░░░░░░░░░` 9.6% | scores only |
+| qwen3:4b | candidates v3: size tie-break, propagation, hypotheses (`v3`) | 83 | 11 | `██▋░░░░░░░░░░░░░░░░░` 13.3% | scores only |
+| qwen3:14b | development set, tool calls (`l4_qwen3_14b`) | 84 | 12 | `██▉░░░░░░░░░░░░░░░░░` 14.3% | [runs/eval_qwen3_14b](runs/eval_qwen3_14b/) |
+| qwen3:14b | enforced rules, 41 hard bugs (`l4_qwen3_14b_v2`) | 41 | 1 | `▌░░░░░░░░░░░░░░░░░░░` 2.4% | [runs/eval_qwen3_14b_v2](runs/eval_qwen3_14b_v2/) |
+| qwen3:14b | four-state verdict, same 41 (`l4_qwen3_14b_v3`) | 41 | 2 | `█░░░░░░░░░░░░░░░░░░░` 4.9% | [runs/eval_qwen3_14b_v3](runs/eval_qwen3_14b_v3/) |
+| qwen3:14b | pilot of the full run (`pilot`) | 10 | 4 | `████████░░░░░░░░░░░░` 40% | [runs/eval_300/pilot](runs/eval_300/pilot/) |
+| **qwen3:14b** | **final setup, all valid bugs (`l4_qwen3_14b_300`)** | **295** | **49** | `███▎░░░░░░░░░░░░░░░░` **16.6%** | [runs/eval_300](runs/eval_300/) |
+
+On nearly the same development set, the 4B candidate pipeline (11 of 83) and the 14B tool-calling fixer (12 of 84)
+resolve about the same number of bugs. The 41-bug rows are the hardest bugs of the 84-bug run, all of which it
+failed. For the 4B runs, the committed per-bug analyses are in `results/failure_eval.json` and
+`results/candidates_eval.json`. On `final`, some candidate resolved 10 bugs, but the vote picked it on 6.
+
 ### Where bugs are lost
 
 The first stage that lost each bug, on the 52-bug `qwen3:4b` run (`results/failure_eval.json`, label `final`):
@@ -292,6 +337,56 @@ workspaces/pallets__flask-4045/
 
 ---
 
+## Demo
+
+> 🎬 **Demo video:** *coming soon*
+
+### Live demo: watch one bug get fixed
+
+[runs/demo/demo_server.py](runs/demo/demo_server.py) serves a local web page. You pick a SWE-bench Lite bug, and it
+runs the same steps as the 295-bug run from scratch:
+
+```mermaid
+flowchart LR
+    S1[environment]:::step --> S2[index code]:::step --> S3[run the report]:::step --> S4[search code]:::step
+    S4 --> S5[locate the bug]:::step --> S6[fix]:::fix --> S7[official grading]:::eval
+    classDef step fill:#f1f5f9,stroke:#475569,color:#0f172a
+    classDef fix fill:#dcfce7,stroke:#16a34a,color:#052e16
+    classDef eval fill:#fef3c7,stroke:#d97706,color:#451a03
+```
+
+The agents' and the fixer's tool calls stream onto the page as they happen.
+
+```bash
+python runs/demo/demo_server.py --port 8770      # on Linux: sg docker -c "..." if Docker needs the group
+# open http://127.0.0.1:8770/#demo
+```
+
+The server expects the virtual environment at `.venv/`, Docker running, and Ollama serving `qwen3:14b`. Each demo
+works in its own folder, `runs/demo/sessions/<time>_<bug>/`, so it never touches the saved runs.
+
+### Recorded demo sessions
+
+Two representative bugs, recorded with the live demo. Each folder holds the live event stream (`live.jsonl`), the
+run log, the patch, the fixer's trajectory and the official grading logs.
+
+| Bug | What it shows | Outcome |
+|---|---|---|
+| [sympy__sympy-13480](runs/demo/sessions/20261129-093452_sympy__sympy-13480/) | The whole pipeline locating and fixing a real sympy bug | ✅ resolved by the hidden tests |
+| [mwaskom__seaborn-2848](runs/demo/sessions/20261129-094134_mwaskom__seaborn-2848/) | A failure case: a patch that applies but doesn't fix the bug's test | ❌ not resolved (0 of 1 failing tests fixed) |
+
+### Browse the 295-bug run
+
+```bash
+python runs/eval_300/chat_server.py --port 8765   # open http://127.0.0.1:8765/#ask
+```
+
+This serves the saved run's results page. You can see every bug and every pipeline step, overall and per project.
+An "Ask" chat, answered by the local model, can explain any bug's result. The official fixes and hidden tests are
+never given to the model.
+
+---
+
 ## Running the pipeline at scale
 
 Every stage takes `--instance <id> [...]` or `--repo <owner/name> [...]`, and resumes with `--skip-existing`.
@@ -328,6 +423,26 @@ Every model is loaded fully onto the GPU ([ADR 0013](docs/adr/0013-all-model-lay
 
 ---
 
+## Configuration
+
+Autose has no separate config file. Everything is set by command-line flags, the model profiles and a few
+environment variables. Every behaviour change is a flag that is off by default, so earlier runs reproduce exactly.
+
+| What | Where | Default |
+|---|---|---|
+| Model and context window | `--model`, `--num-ctx` on each stage | `qwen3:4b`; context from the profile |
+| Fixer strategy per model size | `--profile` · [autose/patch/profiles.py](autose/patch/profiles.py) | `auto`: picked from the size in the model's name |
+| Fixer rules (final setup) | `--enforce`, `--verdict4`, `--no-repro` on `autose.patch` | off |
+| Other fixer options | `--mode`, `--candidates`, `--max-attempts`, `--tie-break`, `--propagate`, `--hypotheses`, … (`--help`) | the profile's |
+| Ollama endpoint | `OLLAMA` in [autose/agents/llm.py](autose/agents/llm.py) | `http://127.0.0.1:11434` |
+| Trace sandbox per project | `REPOS` in [autose/trace/runner.py](autose/trace/runner.py); local interpreters under `envs/` | SWE-bench Docker image |
+| `AUTOSE_TRACE_PYTHON` | environment variable: the interpreter for tracing | `envs/<project env>` |
+| `AUTOSE_LIVE` | environment variable: a file for the live event feed | unset (no feed) |
+| Python dependencies | [pyproject.toml](pyproject.toml) | |
+| Data locations | `benchmarks/swe_bench_lite/public/` (inputs), `workspaces/<id>/` (outputs), `--out <dir>` | |
+
+---
+
 ## Evaluation
 
 Each layer has its own evaluator, so a failure can be traced to the layer that caused it. The evaluators are the
@@ -351,7 +466,27 @@ only code that reads the private answer key. Grading needs Docker running.
 
 </details>
 
-**Tests:** run `python -m pytest`. That runs about 110 unit tests and needs no model, GPU or Docker.
+---
+
+## Testing
+
+```bash
+python -m pytest                 # all 110 tests, about 15 s
+python -m pytest tests/patch -q  # one package
+```
+
+The unit tests need no model, GPU or Docker. Model calls are stubbed, and small repositories are built inside the
+tests. `pytest` collects only from [tests/](tests/), never from the upstream test files inside the code snapshots.
+
+| Package | Tests | Covers |
+|---|--:|---|
+| [tests/patch/](tests/patch/) | 44 | edits and their guards, the enforced rules, four-state verdict, tool mode, candidate sampling, profiles, suspects, trajectories |
+| [tests/agents/](tests/agents/) | 16 | Ollama client context guards, agent tools, location snapping |
+| [tests/evaluation/](tests/evaluation/) | 15 | self-test evaluation (gold patches, hunk removal, candidates), Layer 1 metrics |
+| [tests/repo_index/](tests/repo_index/) | 11 | AST index, code graph, test detection |
+| [tests/retrieval/](tests/retrieval/) | 11 | mentions, BM25, graph walk, embedding cache, fusion |
+| [tests/repro/](tests/repro/) | 8 | reproduction tests and the strict rules |
+| [tests/trace/](tests/trace/) | 5 | report code extraction, sandboxed tracing |
 
 ---
 
@@ -405,6 +540,32 @@ tests/             unit tests, one folder per package
 
 ---
 
+## Key design decisions
+
+The main design choices, why each was made, and the evidence for it. The final report argues each one in full.
+
+| Decision | Why | Evidence |
+|---|---|---|
+| **The harness drives Layer 3's checkpoints**, not a free-running agent | A 4B model in an 8K context cannot keep a 100-step loop on track | The agents find the right function for 60.5% of bugs, against 21.0% for retrieval's top hit |
+| **Execution traces as evidence** | Running the report's example doesn't depend on how the report is worded | A fixed function ran for 72.6% of traced bugs |
+| **Fuse four retrieval signals** | No single signal is reliable on its own | Fused hit@10 is 51.9%; the signals range from 8.6% to 50.6% |
+| **Enforce the fixer's rules** ([ADR 0014](docs/adr/0014-enforce-the-fixing-invariants.md)) | 38 of 41 wrong fixes were submitted unverified | Wrong hand-ins fell from 3 to 1 on the 41 hard bugs |
+| **Four-state verdict** ([report](docs/check-repair-experiment-1.md)) | The binary check rejected correct fixes it couldn't judge | Self-test precision rose from 45% to 75%, recall from 38% to 69% |
+| **No model-written reproduction tests** ([report](docs/strict-tests-step2.md)) | They made the self-test worse, and strict ones rejected correct fixes | Ablation in [docs/check-repair-experiment-1.md](docs/check-repair-experiment-1.md) |
+| **Every model fully on the GPU** ([ADR 0013](docs/adr/0013-all-model-layers-on-the-gpu.md)) | Ollama's automatic GPU/CPU split made the embedder take days | Run times no longer depend on Ollama's choices |
+| **Official SWE-bench grading, own runner** ([evaluator.py](autose/evaluation/evaluator.py)) | "Resolved" must mean what published SWE-bench numbers mean | Official test specs, log parsers and Docker images |
+
+### Final report
+
+> 📄 **Final report (ACM format, at most 8 pages):** *coming soon*
+
+### Use of AI tools
+
+AI coding assistants were used during development. As the course requires, the tools, prompts, outputs and how
+they were verified will be documented here: *coming soon*.
+
+---
+
 ## Acknowledgements
 
 - [SWE-bench](https://www.swebench.com) for the benchmark, Docker images and official grading code.
@@ -413,6 +574,3 @@ tests/             unit tests, one folder per package
 - AutoSE-Labs/autose and mini-swe-agent, whose design records informed the fixer's profiles and context guards.
 - The bug reports' reproduction fields come from the MiniMax-2.5 ExploreSpec reports published with the bug-report
   refinement study this benchmark builds on.
-
-**Use of AI tools.** AI coding assistants were used during development. As the course requires, the tools, prompts,
-outputs and how they were verified are documented separately.
