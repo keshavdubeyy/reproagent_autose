@@ -228,24 +228,31 @@ On the 41 hard bugs that the first 14B run failed, v3 fixed 2 (v2 fixed 1) in 53
 Every Layer 4 run graded with the official hidden tests (`results/layer4_eval.json`). The runs use different bug
 sets, so compare rows that have the same set.
 
-| Model | Run (label) | Bugs | Resolved | | Run outputs |
+| Model | Run (label) | Bugs | Resolved | | What's committed |
 |---|---|--:|--:|---|---|
-| qwen3:4b | pilot, JSON edits (`l4_4b_json`) | 6 | 2 | `██████▋░░░░░░░░░░░░░` 33% | scores only |
-| qwen3:8b | pilot (`l4_8b`) | 6 | 2 | `██████▋░░░░░░░░░░░░░` 33% | scores only |
-| qwen3:4b | A/B: baseline · fix rules · sampling · repro tests (`l4_ab_*`) | 19 | 2 · 0 · 2 · 1 | | scores only |
-| qwen3:4b | frozen 4B setup, 8 voted candidates (`final`) | 52 | 6 | `██▎░░░░░░░░░░░░░░░░░` 11.5% | scores only |
-| qwen3:4b | candidates v2 (`v2`) | 52 | 5 | `█▉░░░░░░░░░░░░░░░░░░` 9.6% | scores only |
-| qwen3:4b | candidates v3: size tie-break, propagation, hypotheses (`v3`) | 83 | 11 | `██▋░░░░░░░░░░░░░░░░░` 13.3% | scores only |
-| qwen3:14b | development set, tool calls (`l4_qwen3_14b`) | 84 | 12 | `██▉░░░░░░░░░░░░░░░░░` 14.3% | [runs/eval_qwen3_14b](runs/eval_qwen3_14b/) |
-| qwen3:14b | enforced rules, 41 hard bugs (`l4_qwen3_14b_v2`) | 41 | 1 | `▌░░░░░░░░░░░░░░░░░░░` 2.4% | [runs/eval_qwen3_14b_v2](runs/eval_qwen3_14b_v2/) |
-| qwen3:14b | four-state verdict, same 41 (`l4_qwen3_14b_v3`) | 41 | 2 | `█░░░░░░░░░░░░░░░░░░░` 4.9% | [runs/eval_qwen3_14b_v3](runs/eval_qwen3_14b_v3/) |
-| qwen3:14b | pilot of the full run (`pilot`) | 10 | 4 | `████████░░░░░░░░░░░░` 40% | [runs/eval_300/pilot](runs/eval_300/pilot/) |
-| **qwen3:14b** | **final setup, all valid bugs (`l4_qwen3_14b_300`)** | **295** | **49** | `███▎░░░░░░░░░░░░░░░░` **16.6%** | [runs/eval_300](runs/eval_300/) |
+| qwen3:4b | pilot, JSON edits (`l4_4b_json`) | 6 | 2 | `██████▋░░░░░░░░░░░░░` 33% | grades |
+| qwen3:8b | pilot (`l4_8b`) | 6 | 2 | `██████▋░░░░░░░░░░░░░` 33% | grades |
+| qwen3:4b | A/B: baseline · fix rules · sampling · repro tests (`l4_ab_*`) | 19 | 2 · 0 · 2 · 1 | | grades |
+| qwen3:4b | frozen 4B setup, 8 voted candidates (`final`) | 52 | 6 | `██▎░░░░░░░░░░░░░░░░░` 11.5% | grades · candidate scores · failure analysis |
+| qwen3:4b | candidates v2 (`v2`) | 52 | 5 | `█▉░░░░░░░░░░░░░░░░░░` 9.6% | grades · candidate scores · failure analysis |
+| qwen3:4b | candidates v3: size tie-break, propagation, hypotheses (`v3`) | 83 | 11 | `██▋░░░░░░░░░░░░░░░░░` 13.3% | grades · candidate scores |
+| qwen3:14b | development set, tool calls (`l4_qwen3_14b`) | 84 | 12 | `██▉░░░░░░░░░░░░░░░░░` 14.3% | grades · full run in [runs/eval_qwen3_14b](runs/eval_qwen3_14b/) |
+| qwen3:14b | enforced rules, 41 hard bugs (`l4_qwen3_14b_v2`) | 41 | 1 | `▌░░░░░░░░░░░░░░░░░░░` 2.4% | grades · full run in [runs/eval_qwen3_14b_v2](runs/eval_qwen3_14b_v2/) |
+| qwen3:14b | four-state verdict, same 41 (`l4_qwen3_14b_v3`) | 41 | 2 | `█░░░░░░░░░░░░░░░░░░░` 4.9% | grades · full run in [runs/eval_qwen3_14b_v3](runs/eval_qwen3_14b_v3/) |
+| qwen3:14b | pilot of the full run (`pilot`) | 10 | 4 | `████████░░░░░░░░░░░░` 40% | grades · full run in [runs/eval_300/pilot](runs/eval_300/pilot/) |
+| **qwen3:14b** | **final setup, all valid bugs (`l4_qwen3_14b_300`)** | **295** | **49** | `███▎░░░░░░░░░░░░░░░░` **16.6%** | grades · full run in [runs/eval_300](runs/eval_300/) |
 
 On nearly the same development set, the 4B candidate pipeline (11 of 83) and the 14B tool-calling fixer (12 of 84)
 resolve about the same number of bugs. The 41-bug rows are the hardest bugs of the 84-bug run, all of which it
-failed. For the 4B runs, the committed per-bug analyses are in `results/failure_eval.json` and
-`results/candidates_eval.json`. On `final`, some candidate resolved 10 bugs, but the vote picked it on 6.
+failed. **What's committed:**
+- **grades:** every bug's official result (resolved, hidden tests passed, run time) in
+  [results/layer4_eval.json](results/layer4_eval.json), under the run's label.
+- **candidate scores:** every candidate patch graded, in [results/candidates_eval.json](results/candidates_eval.json).
+- **failure analysis:** the first layer that lost each bug, in [results/failure_eval.json](results/failure_eval.json).
+- **full run:** the patches, the fixer's turn-by-turn trajectories, the logs and the Docker grading logs.
+
+The 4B and 8B runs' raw output folders (`runs/layer4_*`) were not committed, so their patches and trajectories
+are not in the repository. On `final`, some candidate resolved 10 bugs, but the vote picked it on 6.
 
 ### Where bugs are lost
 
