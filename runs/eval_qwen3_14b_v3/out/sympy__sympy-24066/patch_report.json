@@ -1,0 +1,426 @@
+{
+ "instance_id": "sympy__sympy-24066",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/sympy__sympy-24066/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension",
+  "sympy/physics/units/unitsystem.py:UnitSystem"
+ ],
+ "paged_in": [],
+ "plan": [
+  "UnitSystem: In the `_collect_factor_and_dimension` method, modify the handling of `Function` instances to check if the function is a transcendental function (e.g., `exp`, `sin`, `cos`, `log`) and if the argument is dimensionless. If so, return a dimension of `Dimension(1)` (dimensionless).",
+  "UnitSystem: Add a helper function inside `_collect_factor_and_dimension` to determine if a given function is transcendental and if its argument is dimensionless. This function should return `True` if the function is transcendental and its argument is dimensionless, and `False` otherwise.",
+  "UnitSystem: In the `Function` case of `_collect_factor_and_dimension`, replace the current logic with a check using the helper function. If the helper function returns `True`, return `(expr.func(*(f[0] for f in fds)), Dimension(1))`. Otherwise, proceed with the current logic of propagating the dimensions of the arguments."
+ ],
+ "new_methods": [],
+ "statements": 8,
+ "tests_before": 8,
+ "best": 1,
+ "verified": true,
+ "confirmed": true,
+ "verdict": "confirmed",
+ "evidence_lines": 2,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_collect_factor_and_dimension",
+    "observed": "The function incorrectly propagates the dimension of the argument to the result of transcendental functions like exp, rather than recognizing that the result of such functions with dimensionless arguments should be dimensionless. The code does not explicitly handle the case where the argument to a transcendental function is dimensionless, leading to incorrect dimension assignment.",
+    "expected": "When evaluating expressions containing transcendental functions (exp, sin, cos, log) with dimensionless arguments, the dimension should be Dimension(1) (dimensionless), regardless of the argument's dimensional composition.",
+    "cause": "The code does not explicitly handle the case where the argument to a transcendental function is dimensionless, leading to incorrect dimension assignment. This is evident in the handling of exp and similar functions in the _collect_factor_and_dimension method.",
+    "step": 1
+   },
+   {
+    "function": "_collect_factor_and_dimension",
+    "observed": "The code is raising a NameError because 'exp', 'sin', 'cos', and 'log' are not imported in the '_collect_factor_and_dimension' function.",
+    "expected": "The functions 'exp', 'sin', 'cos', and 'log' should be imported from the 'sympy' module to avoid NameError.",
+    "cause": "The code is raising a NameError because 'exp', 'sin', 'cos', and 'log' are not imported in the '_collect_factor_and_dimension' function. These functions need to be imported from the 'sympy' module to be recognized.",
+    "step": 4
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": 1,
+  "turns_used": 7,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3013,
+    "output_tokens": 23,
+    "seconds": 1.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_collect_factor_and_dimension"
+      },
+      "result": "sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension (lines 152-200):\n    def _collect_factor_and_dimension(self, expr):\n        \"\"\"\n        Return tuple with scale factor expression and dimension expression.\n        \"\"\"\n        from sympy.physics.units import Quantity\n        if isinstance(expr, Quantity):\n            return expr.scale_factor, expr.dimension\n        elif isinstance(expr, Mul):\n            factor = 1\n            dimension = Dimension(1)\n            for arg in expr.args:\n                arg_factor, arg_dim = self._collect_factor_and_dimension(arg)\n                factor *= arg_factor\n                dimension *= arg_dim\n            return factor, dimension\n        elif isinstance(expr, Pow):\n            factor, dim = self._collect_factor_and_dimension(expr.base)\n            exp_factor, exp_dim = self._collect_factor_and_dimension(expr.exp)\n            if self.get_dimension_system().is_dimensionless(exp_dim):\n                exp_dim = 1\n            return factor ** exp_factor, dim ** (exp_factor * exp_dim)\n        elif isinstance(expr, Add):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for addend in expr.args[1:]:\n                addend_factor, addend_dim = \\\n                    self._collect_factor_and_dimension(addend)\n                if dim != addend_dim:\n                    raise ValueError(\n                        'Dimension of \"{}\" is {}, '\n                        'but it should be {}'.format(\n                            addend, addend_dim, dim))\n                factor += addend_factor\n            return factor, dim\n        elif isinstance(expr, Derivative):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for independent, count in expr.variable_count:\n                ifactor, idim = self._collect_factor_and_dimension(independent)\n                factor /= ifactor**count\n                dim /= idim**count\n            return factor, dim\n        elif isinstance(expr, Function):\n            fds = [self._collect_factor_and_dimension(\n                arg) for arg in expr.args]\n            return (expr.func(*(f[0] for f in fds)),\n                    *(d[1] for d in fds))\n        elif isinstance(expr, Dimension):\n            return S.One, expr\n        else:\n            return expr, Dimension(1)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3443,
+    "output_tokens": 186,
+    "seconds": 2.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "_collect_factor_and_dimension",
+       "observed": "The function incorrectly propagates the dimension of the argument to the result of transcendental functions like exp, rather than recognizing that the result of such functions with dimensionless arguments should be dimensionless. The code does not explicitly handle the case where the argument to a transcendental function is dimensionless, leading to incorrect dimension assignment.",
+       "expected": "When evaluating expressions containing transcendental functions (exp, sin, cos, log) with dimensionless arguments, the dimension should be Dimension(1) (dimensionless), regardless of the argument's dimensional composition.",
+       "cause": "The code does not explicitly handle the case where the argument to a transcendental function is dimensionless, leading to incorrect dimension assignment. This is evident in the handling of exp and similar functions in the _collect_factor_and_dimension method."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3655,
+    "output_tokens": 674,
+    "seconds": 8.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def _collect_factor_and_dimension(self, expr):\n        \"\"\"\n        Return tuple with scale factor expression and dimension expression.\n        \"\"\"\n        from sympy.physics.units import Quantity\n        if isinstance(expr, Quantity):\n            return expr.scale_factor, expr.dimension\n        elif isinstance(expr, Mul):\n            factor = 1\n            dimension = Dimension(1)\n            for arg in expr.args:\n                arg_factor, arg_dim = self._collect_factor_and_dimension(arg)\n                factor *= arg_factor\n                dimension *= arg_dim\n            return factor, dimension\n        elif isinstance(expr, Pow):\n            factor, dim = self._collect_factor_and_dimension(expr.base)\n            exp_factor, exp_dim = self._collect_factor_and_dimension(expr.exp)\n            if self.get_dimension_system().is_dimensionless(exp_dim):\n                exp_dim = 1\n            return factor ** exp_factor, dim ** (exp_factor * exp_dim)\n        elif isinstance(expr, Add):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for addend in expr.args[1:]:\n                addend_factor, addend_dim = \\\n                    self._collect_factor_and_dimension(addend)\n                if dim != addend_dim:\n                    raise ValueError(\n                        'Dimension of \"{}\" is {}, '\n                        'but it should be {}'.format(\n                            addend, addend_dim, dim))\n                factor += addend_factor\n            return factor, dim\n        elif isinstance(expr, Derivative):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for independent, count in expr.variable_count:\n                ifactor, idim = self._collect_factor_and_dimension(independent)\n                factor /= ifactor**count\n                dim /= idim**count\n            return factor, dim\n        elif isinstance(expr, Function):\n            # Check if the function is transcendental and its argument is dimensionless\n            if expr.func in [exp, sin, cos, log]:\n                # Check if the argument is dimensionless\n                arg_factor, arg_dim = self._collect_factor_and_dimension(expr.args[0])\n                if self.get_dimension_system().is_dimensionless(arg_dim):\n                    return (expr.func(*(f[0] for f in [self._collect_factor_and_dimension(arg) for arg in expr.args])), Dimension(1))\n            # Default case: propagate the dimensions of the arguments\n            fds = [self._collect_factor_and_dimension(\n                arg) for arg in expr.args]\n            return (expr.func(*(f[0] for f in fds)),\n                    *(d[1] for d in fds))\n        elif isinstance(expr, Dimension):\n            return S.One, expr\n        else:\n            return expr, Dimension(1)",
+       "function": "_collect_factor_and_dimension",
+       "justification": "The code needs to be modified to handle transcendental functions correctly by checking if the argument is dimensionless and returning a dimension of Dimension(1) in such cases."
+      },
+      "result": "Done: rewrote sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension. The function now reads:\n    def _collect_factor_and_dimension(self, expr):\n        \"\"\"\n        Return tuple with scale factor expression and dimension expression.\n        \"\"\"\n        from sympy.physics.units import Quantity\n        if isinstance(expr, Quantity):\n            return expr.scale_factor, expr.dimension\n        elif isinstance(expr, Mul):\n            factor = 1\n            dimension = Dimension(1)\n            for arg in expr.args:\n                arg_factor, arg_dim = self._collect_factor_and_dimension(arg)\n                factor *= arg_factor\n                dimension *= arg_dim\n            return factor, dimension\n        elif isinstance(expr, Pow):\n            factor, dim = self._collect_factor_and_dimension(expr.base)\n            exp_factor, exp_dim = self._collect_factor_and_dimension(expr.exp)\n            if self.get_dimension_system().is_dimensionless(exp_dim):\n                exp_dim = 1\n            return factor ** exp_factor, dim ** (exp_factor * exp_dim)\n        elif isinstance(expr, Add):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for addend in expr.args[1:]:\n                addend_factor, addend_dim = \\\n                    self._collect_f",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4600,
+    "output_tokens": 16,
+    "seconds": 0.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "NOT FIXED: - `# results in ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it shoul`: changed. Before: 'ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)'; after: \"NameError: name 'exp' is not defined\"\n  raised in the code you edit, at sympy/physics/units/unitsystem.py line 194: `if expr.func in [exp, sin, cos, log]:`\n- `SI._collect_factor_and_dimension(buggy_expr)`: changed. Before: 'ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)'; after: \"NameError: name 'exp' is not defined\"\n  raised in the code you edit, at sympy/physics/units/unitsystem.py line 194: `if expr.func in [exp, sin, cos, log]:`\nThe report expects: When evaluating expressions containing transcendental functions (exp, sin, cos, log) with dimensionless arguments, the dimension should be Dimension(1) (dimensionless), regardless of the argument's dimensional composition.\nThe dimension of the result of transcendental functions with dimensionless ar\nThe 8 existing tests of the edited module still pass.\nThis change does not remove the bug. Read what still fails, then try a different change (state a new cause if\nyours was wrong), and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 2,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4982,
+    "output_tokens": 149,
+    "seconds": 2.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The code is raising a NameError because 'exp', 'sin', 'cos', and 'log' are not imported in the '_collect_factor_and_dimension' function. These functions need to be imported from the 'sympy' module to be recognized.",
+       "expected": "The functions 'exp', 'sin', 'cos', and 'log' should be imported from the 'sympy' module to avoid NameError.",
+       "function": "_collect_factor_and_dimension",
+       "observed": "The code is raising a NameError because 'exp', 'sin', 'cos', and 'log' are not imported in the '_collect_factor_and_dimension' function."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5160,
+    "output_tokens": 679,
+    "seconds": 8.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "justification": "Importing 'exp', 'sin', 'cos', and 'log' from 'sympy' to resolve the NameError.",
+       "code": "    def _collect_factor_and_dimension(self, expr):\n        \"\"\"\n        Return tuple with scale factor expression and dimension expression.\n        \"\"\"\n        from sympy.physics.units import Quantity\n        from sympy import exp, sin, cos, log\n        if isinstance(expr, Quantity):\n            return expr.scale_factor, expr.dimension\n        elif isinstance(expr, Mul):\n            factor = 1\n            dimension = Dimension(1)\n            for arg in expr.args:\n                arg_factor, arg_dim = self._collect_factor_and_dimension(arg)\n                factor *= arg_factor\n                dimension *= arg_dim\n            return factor, dimension\n        elif isinstance(expr, Pow):\n            factor, dim = self._collect_factor_and_dimension(expr.base)\n            exp_factor, exp_dim = self._collect_factor_and_dimension(expr.exp)\n            if self.get_dimension_system().is_dimensionless(exp_dim):\n                exp_dim = 1\n            return factor ** exp_factor, dim ** (exp_factor * exp_dim)\n        elif isinstance(expr, Add):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for addend in expr.args[1:]:\n                addend_factor, addend_dim = \\\n                    self._collect_factor_and_dimension(addend)\n                if dim != addend_dim:\n                    raise ValueError(\n                        'Dimension of \"{}\" is {}, '\n                        'but it should be {}'.format(\n                            addend, addend_dim, dim))\n                factor += addend_factor\n            return factor, dim\n        elif isinstance(expr, Derivative):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for independent, count in expr.variable_count:\n                ifactor, idim = self._collect_factor_and_dimension(independent)\n                factor /= ifactor**count\n                dim /= idim**count\n            return factor, dim\n        elif isinstance(expr, Function):\n            # Check if the function is transcendental and its argument is dimensionless\n            if expr.func in [exp, sin, cos, log]:\n                # Check if the argument is dimensionless\n                arg_factor, arg_dim = self._collect_factor_and_dimension(expr.args[0])\n                if self.get_dimension_system().is_dimensionless(arg_dim):\n                    return (expr.func(*(f[0] for f in [self._collect_factor_and_dimension(arg) for arg in expr.args])), Dimension(1))\n            # Default case: propagate the dimensions of the arguments\n            fds = [self._collect_factor_and_dimension(\n                arg) for arg in expr.args]\n            return (expr.func(*(f[0] for f in fds)),\n                    *(d[1] for d in fds))\n        elif isinstance(expr, Dimension):\n            return S.One, expr\n        else:\n            return expr, Dimension(1)",
+       "function": "_collect_factor_and_dimension"
+      },
+      "result": "Done: rewrote sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension. The function now reads:\n    def _collect_factor_and_dimension(self, expr):\n        \"\"\"\n        Return tuple with scale factor expression and dimension expression.\n        \"\"\"\n        from sympy.physics.units import Quantity\n        from sympy import exp, sin, cos, log\n        if isinstance(expr, Quantity):\n            return expr.scale_factor, expr.dimension\n        elif isinstance(expr, Mul):\n            factor = 1\n            dimension = Dimension(1)\n            for arg in expr.args:\n                arg_factor, arg_dim = self._collect_factor_and_dimension(arg)\n                factor *= arg_factor\n                dimension *= arg_dim\n            return factor, dimension\n        elif isinstance(expr, Pow):\n            factor, dim = self._collect_factor_and_dimension(expr.base)\n            exp_factor, exp_dim = self._collect_factor_and_dimension(expr.exp)\n            if self.get_dimension_system().is_dimensionless(exp_dim):\n                exp_dim = 1\n            return factor ** exp_factor, dim ** (exp_factor * exp_dim)\n        elif isinstance(expr, Add):\n            factor, dim = self._collect_factor_and_dimension(expr.args[0])\n            for addend in expr.args[1:]:\n                addend_factor, adden",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 6117,
+    "output_tokens": 16,
+    "seconds": 0.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "FIXED: every line that showed the bug now works and nothing else broke.\n- `# results in ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it shoul`: now fixed. Before: 'ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)'; after: '(E + 100, Dimension(1))'\n- `SI._collect_factor_and_dimension(buggy_expr)`: now fixed. Before: 'ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)'; after: '(E + 100, Dimension(1))'\nThe report expects: When evaluating expressions containing transcendental functions (exp, sin, cos, log) with dimensionless arguments, the dimension should be Dimension(1) (dimensionless), regardless of the argument's dimensional composition.\nThe dimension of the result of transcendental functions with dimensionless ar\nThe 8 existing tests of the edited module still pass.\nCall submit.",
+      "code_changed": false,
+      "check": {
+       "n": 1,
+       "became_best": true,
+       "bug_rows_fixed": 2,
+       "bug_rows": 2,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": true,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "fixed_at_check",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sympy/physics/units/unitsystem.py b/sympy/physics/units/unitsystem.py\n--- a/sympy/physics/units/unitsystem.py\n+++ b/sympy/physics/units/unitsystem.py\n@@ -154,6 +154,7 @@\n         Return tuple with scale factor expression and dimension expression.\n         \"\"\"\n         from sympy.physics.units import Quantity\n+        from sympy import exp, sin, cos, log\n         if isinstance(expr, Quantity):\n             return expr.scale_factor, expr.dimension\n         elif isinstance(expr, Mul):\n@@ -190,6 +191,13 @@\n                 dim /= idim**count\n             return factor, dim\n         elif isinstance(expr, Function):\n+            # Check if the function is transcendental and its argument is dimensionless\n+            if expr.func in [exp, sin, cos, log]:\n+                # Check if the argument is dimensionless\n+                arg_factor, arg_dim = self._collect_factor_and_dimension(expr.args[0])\n+                if self.get_dimension_system().is_dimensionless(arg_dim):\n+                    return (expr.func(*(f[0] for f in [self._collect_factor_and_dimension(arg) for arg in expr.args])), Dimension(1))\n+            # Default case: propagate the dimensions of the arguments\n             fds = [self._collect_factor_and_dimension(\n                 arg) for arg in expr.args]\n             return (expr.func(*(f[0] for f in fds)),\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/physics/units/unitsystem.py b/sympy/physics/units/unitsystem.py\n--- a/sympy/physics/units/unitsystem.py\n+++ b/sympy/physics/units/unitsystem.py\n@@ -190,6 +190,13 @@\n                 dim /= idim**count\n             return factor, dim\n         elif isinstance(expr, Function):\n+            # Check if the function is transcendental and its argument is dimensionless\n+            if expr.func in [exp, sin, cos, log]:\n+                # Check if the argument is dimensionless\n+                arg_factor, arg_dim = self._collect_factor_and_dimension(expr.args[0])\n+                if self.get_dimension_system().is_dimensionless(arg_dim):\n+                    return (expr.func(*(f[0] for f in [self._collect_factor_and_dimension(arg) for arg in expr.args])), Dimension(1))\n+            # Default case: propagate the dimensions of the arguments\n             fds = [self._collect_factor_and_dimension(\n                 arg) for arg in expr.args]\n             return (expr.func(*(f[0] for f in fds)),\n",
+   "edits": [
+    "rewrote sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 2,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 8,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)",
+      "after": "NameError: name 'exp' is not defined",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/physics/units/unitsystem.py",
+        177
+       ],
+       [
+        "sympy/physics/units/unitsystem.py",
+        194
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 4,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 5,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 6,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 7,
+      "before": "ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)",
+      "after": "NameError: name 'exp' is not defined",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/physics/units/unitsystem.py",
+        177
+       ],
+       [
+        "sympy/physics/units/unitsystem.py",
+        194
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "verdict": "not_fixed",
+   "paged_in": []
+  },
+  {
+   "n": 1,
+   "step": 6,
+   "diff": "diff --git a/sympy/physics/units/unitsystem.py b/sympy/physics/units/unitsystem.py\n--- a/sympy/physics/units/unitsystem.py\n+++ b/sympy/physics/units/unitsystem.py\n@@ -154,6 +154,7 @@\n         Return tuple with scale factor expression and dimension expression.\n         \"\"\"\n         from sympy.physics.units import Quantity\n+        from sympy import exp, sin, cos, log\n         if isinstance(expr, Quantity):\n             return expr.scale_factor, expr.dimension\n         elif isinstance(expr, Mul):\n@@ -190,6 +191,13 @@\n                 dim /= idim**count\n             return factor, dim\n         elif isinstance(expr, Function):\n+            # Check if the function is transcendental and its argument is dimensionless\n+            if expr.func in [exp, sin, cos, log]:\n+                # Check if the argument is dimensionless\n+                arg_factor, arg_dim = self._collect_factor_and_dimension(expr.args[0])\n+                if self.get_dimension_system().is_dimensionless(arg_dim):\n+                    return (expr.func(*(f[0] for f in [self._collect_factor_and_dimension(arg) for arg in expr.args])), Dimension(1))\n+            # Default case: propagate the dimensions of the arguments\n             fds = [self._collect_factor_and_dimension(\n                 arg) for arg in expr.args]\n             return (expr.func(*(f[0] for f in fds)),\n",
+   "edits": [
+    "rewrote sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension",
+    "rewrote sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 2,
+    "broke": 0,
+    "changed": 2,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 2,
+    "bug_rows_fixed": 2,
+    "tests_run": 8,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)",
+      "after": "(E + 100, Dimension(1))",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     },
+     {
+      "i": 4,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 5,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 6,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 7,
+      "before": "ValueError: Dimension of \"exp(second/(farad*ohm))\" is Dimension(time/(capacitance*impedance)), but it should be Dimension(1)",
+      "after": "(E + 100, Dimension(1))",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    2,
+    0,
+    0,
+    1
+   ],
+   "verdict": "confirmed"
+  }
+ ],
+ "usage": {
+  "calls": 8,
+  "prompt_tokens": 32719,
+  "output_tokens": 1995,
+  "seconds": 27.7,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 31.1
+}

@@ -1,0 +1,459 @@
+{
+ "instance_id": "django__django-12908",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-12908/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/models/query.py:QuerySet.distinct",
+  "django/db/models/sql/query.py:Query.add_distinct_fields",
+  "django/db/models/sql/compiler.py:SQLCompiler.get_distinct",
+  "django/db/models/sql/compiler.py:SQLCompiler.setup_query"
+ ],
+ "paged_in": [],
+ "plan": [
+  "distinct: Add a check in `distinct()` to raise `NotSupportedError` if the queryset is a union queryset. This ensures that `.distinct()` cannot be applied to a union queryset, aligning with the expected behavior.",
+  "add_distinct_fields: Modify `add_distinct_fields()` to raise `NotSupportedError` if the query is a union query. This prevents incorrect SQL generation by ensuring that `.distinct()` is not applied to a union query.",
+  "get_distinct: Update `get_distinct()` to raise `NotSupportedError` if the query is a union query. This ensures that the `DISTINCT` clause is not applied to a union query, preventing incorrect SQL generation.",
+  "setup_query: Add a check in `setup_query()` to raise `NotSupportedError` if the query is a union query and `distinct()` has been applied. This ensures that the `DISTINCT` clause is not applied to a union query, preventing incorrect SQL generation."
+ ],
+ "new_methods": [],
+ "statements": 4,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "distinct",
+    "observed": "distinct() does not check if the queryset is a union queryset, leading to incorrect SQL generation and silent failure when distinct() is applied to a union queryset.",
+    "expected": "distinct() should raise NotSupportedError if the queryset is a union queryset.",
+    "cause": "The current implementation of distinct() does not check if the queryset is a union queryset, leading to incorrect SQL generation and silent failure when distinct() is applied to a union queryset.",
+    "step": 1
+   },
+   {
+    "function": "add_distinct_fields",
+    "observed": "add_distinct_fields() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query.",
+    "expected": "add_distinct_fields() should raise NotSupportedError if the query is a union query.",
+    "cause": "The current implementation of add_distinct_fields() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query.",
+    "step": 4
+   },
+   {
+    "function": "get_distinct",
+    "observed": "get_distinct() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query.",
+    "expected": "get_distinct() should raise NotSupportedError if the query is a union query.",
+    "cause": "The current implementation of get_distinct() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query.",
+    "step": 7
+   },
+   {
+    "function": "setup_query",
+    "observed": "setup_query() does not check if the query is a union query and distinct() has been applied, leading to incorrect SQL generation.",
+    "expected": "setup_query() should raise NotSupportedError if the query is a union query and distinct() has been applied.",
+    "cause": "The current implementation of setup_query() does not check if the query is a union query and distinct() has been applied, leading to incorrect SQL generation.",
+    "step": 10
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 14,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2978,
+    "output_tokens": 20,
+    "seconds": 1.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "distinct"
+      },
+      "result": "django/db/models/query.py:QuerySet.distinct (lines 1137-1145):\n    def distinct(self, *field_names):\n        \"\"\"\n        Return a new QuerySet instance that will select only distinct results.\n        \"\"\"\n        assert not self.query.is_sliced, \\\n            \"Cannot create distinct fields once a slice has been taken.\"\n        obj = self._chain()\n        obj.query.add_distinct_fields(*field_names)\n        return obj",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3104,
+    "output_tokens": 112,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "distinct",
+       "observed": "distinct() does not check if the queryset is a union queryset, leading to incorrect SQL generation and silent failure when distinct() is applied to a union queryset.",
+       "expected": "distinct() should raise NotSupportedError if the queryset is a union queryset.",
+       "cause": "The current implementation of distinct() does not check if the queryset is a union queryset, leading to incorrect SQL generation and silent failure when distinct() is applied to a union queryset."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3242,
+    "output_tokens": 173,
+    "seconds": 2.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "distinct",
+       "old": "        assert not self.query.is_sliced, \\n            \"Cannot create distinct fields once a slice has been taken.\"\\n        obj = self._chain()\\n        obj.query.add_distinct_fields(*field_names)\\n        return obj",
+       "new": "        assert not self.query.is_sliced, \\n            \"Cannot create distinct fields once a slice has been taken.\"\\n        if self.query.union_query:\\n            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\\n        obj = self._chain()\\n        obj.query.add_distinct_fields(*field_names)\\n        return obj",
+       "justification": "Adding a check to raise NotSupportedError if the queryset is a union queryset."
+      },
+      "result": "Error: the search text does not match any lines of django/db/models/sql/compiler.py exactly; copy them from the code shown (a class shown only as an outline cannot be searched: rewrite or add a method instead).\nNothing was changed.",
+      "code_changed": false,
+      "outcome": "edit_error"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3474,
+    "output_tokens": 22,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "add_distinct_fields"
+      },
+      "result": "django/db/models/sql/query.py:Query.add_distinct_fields (lines 1840-1845):\n    def add_distinct_fields(self, *field_names):\n        \"\"\"\n        Add and resolve the given fields to the query's \"distinct on\" clause.\n        \"\"\"\n        self.distinct_fields = field_names\n        self.distinct = True",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3582,
+    "output_tokens": 109,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The current implementation of add_distinct_fields() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query.",
+       "expected": "add_distinct_fields() should raise NotSupportedError if the query is a union query.",
+       "function": "add_distinct_fields",
+       "observed": "add_distinct_fields() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 3720,
+    "output_tokens": 184,
+    "seconds": 2.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "add_distinct_fields",
+       "justification": "Adding a check to raise NotSupportedError if the query is a union query.",
+       "new": "    def add_distinct_fields(self, *field_names):\n        \"\"\"\n        Add and resolve the given fields to the query's \"distinct on\" clause.\n        \"\"\"\n        if self.union_query:\n            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n        self.distinct_fields = field_names\n        self.distinct = True",
+       "old": "    def add_distinct_fields(self, *field_names):\n        \"\"\"\n        Add and resolve the given fields to the query's \"distinct on\" clause.\n        \"\"\"\n        self.distinct_fields = field_names\n        self.distinct = True"
+      },
+      "result": "Done: rewrote django/db/models/sql/query.py:Query.add_distinct_fields. The function now reads:\n    def add_distinct_fields(self, *field_names):\n        \"\"\"\n        Add and resolve the given fields to the query's \"distinct on\" clause.\n        \"\"\"\n        if self.union_query:\n            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n        self.distinct_fields = field_names\n        self.distinct = True",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 4009,
+    "output_tokens": 21,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "get_distinct"
+      },
+      "result": "django/db/models/sql/compiler.py:SQLCompiler.get_distinct (lines 680-702):\n    def get_distinct(self):\n        \"\"\"\n        Return a quoted list of fields to use in DISTINCT ON part of the query.\n\n        This method can alter the tables in the query, and thus it must be\n        called before get_from_clause().\n        \"\"\"\n        result = []\n        params = []\n        opts = self.query.get_meta()\n\n        for name in self.query.distinct_fields:\n            parts = name.split(LOOKUP_SEP)\n            _, targets, alias, joins, path, _, transform_function = self._setup_joins(parts, opts, None)\n            targets, alias, _ = self.query.trim_joins(targets, joins, path)\n            for target in targets:\n                if name in self.query.annotation_select:\n                    result.append(name)\n                else:\n                    r, p = self.compile(transform_function(target, alias))\n                    result.append(r)\n                    params.append(p)\n        return result, params",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 4248,
+    "output_tokens": 105,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The current implementation of get_distinct() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query.",
+       "expected": "get_distinct() should raise NotSupportedError if the query is a union query.",
+       "function": "get_distinct",
+       "observed": "get_distinct() does not check if the query is a union query, leading to incorrect SQL generation when applied to a union query."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 4382,
+    "output_tokens": 494,
+    "seconds": 6.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "justification": "Adding a check to raise NotSupportedError if the query is a union query.",
+       "new": "    def get_distinct(self):\n        \"\"\"\n        Return a quoted list of fields to use in DISTINCT ON part of the query.\n\n        This method can alter the tables in the query, and thus it must be\n        called before get_from_clause().\n        \"\"\"\n        if self.query.union_query:\n            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n        result = []\n        params = []\n        opts = self.query.get_meta()\n\n        for name in self.query.distinct_fields:\n            parts = name.split(LOOKUP_SEP)\n            _, targets, alias, joins, path, _, transform_function = self._setup_joins(parts, opts, None)\n            targets, alias, _ = self.query.trim_joins(targets, joins, path)\n            for target in targets:\n                if name in self.query.annotation_select:\n                    result.append(name)\n                else:\n                    r, p = self.compile(transform_function(target, alias))\n                    result.append(r)\n                    params.append(p)\n        return result, params",
+       "old": "    def get_distinct(self):\n        \"\"\"\n        Return a quoted list of fields to use in DISTINCT ON part of the query.\n\n        This method can alter the tables in the query, and thus it must be\n        called before get_from_clause().\n        \"\"\"\n        result = []\n        params = []\n        opts = self.query.get_meta()\n\n        for name in self.query.distinct_fields:\n            parts = name.split(LOOKUP_SEP)\n            _, targets, alias, joins, path, _, transform_function = self._setup_joins(parts, opts, None)\n            targets, alias, _ = self.query.trim_joins(targets, joins, path)\n            for target in targets:\n                if name in self.query.annotation_select:\n                    result.append(name)\n                else:\n                    r, p = self.compile(transform_function(target, alias))\n                    result.append(r)\n                    params.append(p)\n        return result, params",
+       "function": "get_distinct"
+      },
+      "result": "Done: rewrote django/db/models/sql/compiler.py:SQLCompiler.get_distinct. The function now reads:\n    def get_distinct(self):\n        \"\"\"\n        Return a quoted list of fields to use in DISTINCT ON part of the query.\n\n        This method can alter the tables in the query, and thus it must be\n        called before get_from_clause().\n        \"\"\"\n        if self.query.union_query:\n            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n        result = []\n        params = []\n        opts = self.query.get_meta()\n\n        for name in self.query.distinct_fields:\n            parts = name.split(LOOKUP_SEP)\n            _, targets, alias, joins, path, _, transform_function = self._setup_joins(parts, opts, None)\n            targets, alias, _ = self.query.trim_joins(targets, joins, path)\n            for target in targets:\n                if name in self.query.annotation_select:\n                    result.append(name)\n                else:\n                    r, p = self.compile(transform_function(target, alias))\n                    result.append(r)\n                    params.append(p)\n        return result, params",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 5116,
+    "output_tokens": 20,
+    "seconds": 0.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "setup_query"
+      },
+      "result": "django/db/models/sql/compiler.py:SQLCompiler.setup_query (lines 43-47):\n    def setup_query(self):\n        if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):\n            self.query.get_initial_alias()\n        self.select, self.klass_info, self.annotation_col_map = self.get_select()\n        self.col_count = len(self.select)",
+      "code_changed": false,
+      "outcome": "view"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 10,
+    "content": "",
+    "prompt_tokens": 5229,
+    "output_tokens": 107,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The current implementation of setup_query() does not check if the query is a union query and distinct() has been applied, leading to incorrect SQL generation.",
+       "expected": "setup_query() should raise NotSupportedError if the query is a union query and distinct() has been applied.",
+       "function": "setup_query",
+       "observed": "setup_query() does not check if the query is a union query and distinct() has been applied, leading to incorrect SQL generation."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 11,
+    "content": "",
+    "prompt_tokens": 5365,
+    "output_tokens": 211,
+    "seconds": 2.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "justification": "Adding a check to raise NotSupportedError if the query is a union query and distinct() has been applied.",
+       "new": "    def setup_query(self):\n        if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):\n            self.query.get_initial_alias()\n        if self.query.union_query and self.query.distinct:\n            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n        self.select, self.klass_info, self.annotation_col_map = self.get_select()\n        self.col_count = len(self.select)",
+       "old": "    def setup_query(self):\n        if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):\n            self.query.get_initial_alias()\n        self.select, self.klass_info, self.annotation_col_map = self.get_select()\n        self.col_count = len(self.select)",
+       "function": "setup_query"
+      },
+      "result": "Done: rewrote django/db/models/sql/compiler.py:SQLCompiler.setup_query. The function now reads:\n    def setup_query(self):\n        if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):\n            self.query.get_initial_alias()\n        if self.query.union_query and self.query.distinct:\n            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n        self.select, self.klass_info, self.annotation_col_map = self.get_select()\n        self.col_count = len(self.select)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 12,
+    "content": "",
+    "prompt_tokens": 5698,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Calling .distinct() on a queryset after .union() should raise a NotSupportedError, similar to how .annotate(), .filter(), and other methods behave when called on combined querysets.\nCalling `.distinct()` on a queryset after `.union()` should raise a `NotSupportedError`, similar to how `.annotate()`,\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 13,
+    "content": "",
+    "prompt_tokens": 5870,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py\n--- a/django/db/models/sql/compiler.py\n+++ b/django/db/models/sql/compiler.py\n@@ -43,6 +43,8 @@\n     def setup_query(self):\n         if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):\n             self.query.get_initial_alias()\n+        if self.query.union_query and self.query.distinct:\n+            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n         self.select, self.klass_info, self.annotation_col_map = self.get_select()\n         self.col_count = len(self.select)\n \n@@ -684,6 +686,8 @@\n         This method can alter the tables in the query, and thus it must be\n         called before get_from_clause().\n         \"\"\"\n+        if self.query.union_query:\n+            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n         result = []\n         params = []\n         opts = self.query.get_meta()\ndiff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -1841,6 +1841,8 @@\n         \"\"\"\n         Add and resolve the given fields to the query's \"distinct on\" clause.\n         \"\"\"\n+        if self.union_query:\n+            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n         self.distinct_fields = field_names\n         self.distinct = True\n \n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 12,
+   "diff": "diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py\n--- a/django/db/models/sql/compiler.py\n+++ b/django/db/models/sql/compiler.py\n@@ -43,6 +43,8 @@\n     def setup_query(self):\n         if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):\n             self.query.get_initial_alias()\n+        if self.query.union_query and self.query.distinct:\n+            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n         self.select, self.klass_info, self.annotation_col_map = self.get_select()\n         self.col_count = len(self.select)\n \n@@ -684,6 +686,8 @@\n         This method can alter the tables in the query, and thus it must be\n         called before get_from_clause().\n         \"\"\"\n+        if self.query.union_query:\n+            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n         result = []\n         params = []\n         opts = self.query.get_meta()\ndiff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -1841,6 +1841,8 @@\n         \"\"\"\n         Add and resolve the given fields to the query's \"distinct on\" clause.\n         \"\"\"\n+        if self.union_query:\n+            raise NotSupportedError(\"distinct() is not supported on union querysets.\")\n         self.distinct_fields = field_names\n         self.distinct = True\n \n",
+   "edits": [
+    "rewrote django/db/models/sql/query.py:Query.add_distinct_fields",
+    "rewrote django/db/models/sql/compiler.py:SQLCompiler.get_distinct",
+    "rewrote django/db/models/sql/compiler.py:SQLCompiler.setup_query"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'Model' is not defined",
+      "after": "NameError: name 'Model' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'Model' is not defined",
+      "after": "NameError: name 'Model' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'qs1' is not defined",
+      "after": "NameError: name 'qs1' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'qs' is not defined",
+      "after": "NameError: name 'qs' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 15,
+  "prompt_tokens": 61387,
+  "output_tokens": 1868,
+  "seconds": 31.7,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 34.6
+}

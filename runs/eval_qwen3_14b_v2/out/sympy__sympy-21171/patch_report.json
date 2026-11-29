@@ -1,0 +1,469 @@
+{
+ "instance_id": "sympy__sympy-21171",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-21171/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/printing/latex.py:LatexPrinter._print_Pow",
+  "sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+  "sympy/printing/latex.py:LatexPrinter"
+ ],
+ "paged_in": [],
+ "plan": [
+  "LatexPrinter: Add a new method `_print_SingularityFunctionWithExp` that accepts the 'exp' keyword argument and handles it appropriately.",
+  "LatexPrinter: Modify the `_print_Pow` method to call `_print_SingularityFunctionWithExp` instead of `_print_SingularityFunction` when the base is a `SingularityFunction` and the 'exp' keyword argument is provided.",
+  "LatexPrinter: Update the `_print_SingularityFunction` method to be a wrapper that calls `_print_SingularityFunctionWithExp` without the 'exp' keyword argument, ensuring backward compatibility."
+ ],
+ "new_methods": [],
+ "statements": 4,
+ "tests_before": 156,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_print_Pow",
+    "observed": "_print_Pow calls _print_SingularityFunction with the 'exp' keyword argument, which is not supported by _print_SingularityFunction. This leads to a TypeError during LaTeX rendering.",
+    "expected": "_print_Pow should not pass the 'exp' keyword argument to _print_SingularityFunction when the base is a SingularityFunction. Instead, it should use a different method that accepts the 'exp' keyword argument.",
+    "cause": "In _print_Pow, when the base is a Function and the 'exp' keyword argument is provided, it calls _print_SingularityFunction with 'exp' as a keyword argument. However, _print_SingularityFunction does not accept the 'exp' keyword argument, leading to a TypeError.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -648,7 +648,7 @@\n             return self._print_Mul(expr)\n         else:\n             if expr.base.is_Function:\n-                return self._print(expr.base, exp=self._print(expr.exp))\n+                return self._print(expr.base, exp=self._print(expr.exp)) if not isinstance(expr.base, SingularityFunction) else self._print_SingularityFunctionWithExp(expr, exp=self._print(expr.exp))\n             else:\n                 tex = r\"%s^{%s}\"\n                 return self._helper_print_standard_power(expr, tex)\n@@ -1969,10 +1969,7 @@\n         return tex\n \n     def _print_SingularityFunction(self, expr):\n-        shift = self._print(expr.args[0] - expr.args[1])\n-        power = self._print(expr.args[2])\n-        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, power)\n-        return tex\n+        return self._print_SingularityFunctionWithExp(expr, self._print(expr.args[2]))\n \n     def _print_Heaviside(self, expr, exp=None):\n         tex = r\"\\theta\\left(%s\\right)\" % self._print(expr.args[0])\n@@ -2709,6 +2706,12 @@\n         s = super().emptyPrinter(expr)\n \n         return r\"\\mathtt{\\text{%s}}\" % latex_escape(s)\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n \n \n def translate(s):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 5,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -648,7 +648,7 @@\n             return self._print_Mul(expr)\n         else:\n             if expr.base.is_Function:\n-                return self._print(expr.base, exp=self._print(expr.exp))\n+                return self._print(expr.base, exp=self._print(expr.exp)) if not isinstance(expr.base, SingularityFunction) else self._print_SingularityFunctionWithExp(expr, exp=self._print(expr.exp))\n             else:\n                 tex = r\"%s^{%s}\"\n                 return self._helper_print_standard_power(expr, tex)\n@@ -1969,10 +1969,7 @@\n         return tex\n \n     def _print_SingularityFunction(self, expr):\n-        shift = self._print(expr.args[0] - expr.args[1])\n-        power = self._print(expr.args[2])\n-        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, power)\n-        return tex\n+        return self._print_SingularityFunctionWithExp(expr, self._print(expr.args[2]))\n \n     def _print_Heaviside(self, expr, exp=None):\n         tex = r\"\\theta\\left(%s\\right)\" % self._print(expr.args[0])\n@@ -2709,6 +2706,12 @@\n         s = super().emptyPrinter(expr)\n \n         return r\"\\mathtt{\\text{%s}}\" % latex_escape(s)\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n \n \n def translate(s):\n",
+   "edits": [
+    "replaced 1 lines at sympy/printing/latex.py:651",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 156,
+    "regressions": [
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita",
+     "sympy/printing/tests/test_latex.py::test_latex_basic",
+     "sympy/printing/tests/test_latex.py::test_latex_bessel",
+     "sympy/printing/tests/test_latex.py::test_latex_euler",
+     "sympy/printing/tests/test_latex.py::test_latex_fresnel",
+     "sympy/printing/tests/test_latex.py::test_latex_functions",
+     "sympy/printing/tests/test_latex.py::test_latex_log",
+     "sympy/printing/tests/test_latex.py::test_latex_mathieu",
+     "sympy/printing/tests/test_latex.py::test_latex_numbers"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_basic": "fail: NameError: name 'SingularityFunction' is not defined"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity",
+      "after": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity"
+     },
+     {
+      "i": 2,
+      "before": "566",
+      "after": "566"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'shear_force' is not defined",
+      "after": "NameError: name 'shear_force' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 1,
+   "step": 8,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -648,7 +648,7 @@\n             return self._print_Mul(expr)\n         else:\n             if expr.base.is_Function:\n-                return self._print(expr.base, exp=self._print(expr.exp))\n+                return self._print(expr.base, exp=self._print(expr.exp)) if not isinstance(expr.base, SingularityFunction) else self._print_SingularityFunctionWithExp(expr, exp=self._print(expr.exp))\n             else:\n                 tex = r\"%s^{%s}\"\n                 return self._helper_print_standard_power(expr, tex)\n@@ -2709,6 +2709,18 @@\n         s = super().emptyPrinter(expr)\n \n         return r\"\\mathtt{\\text{%s}}\" % latex_escape(s)\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n \n \n def translate(s):\n",
+   "edits": [
+    "replaced 1 lines at sympy/printing/latex.py:651",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 156,
+    "regressions": [
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita",
+     "sympy/printing/tests/test_latex.py::test_latex_basic",
+     "sympy/printing/tests/test_latex.py::test_latex_bessel",
+     "sympy/printing/tests/test_latex.py::test_latex_euler",
+     "sympy/printing/tests/test_latex.py::test_latex_fresnel",
+     "sympy/printing/tests/test_latex.py::test_latex_functions",
+     "sympy/printing/tests/test_latex.py::test_latex_log",
+     "sympy/printing/tests/test_latex.py::test_latex_mathieu",
+     "sympy/printing/tests/test_latex.py::test_latex_numbers"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_basic": "fail: NameError: name 'SingularityFunction' is not defined"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity",
+      "after": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity"
+     },
+     {
+      "i": 2,
+      "before": "566",
+      "after": "566"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'shear_force' is not defined",
+      "after": "NameError: name 'shear_force' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 2,
+   "step": 11,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -648,7 +648,7 @@\n             return self._print_Mul(expr)\n         else:\n             if expr.base.is_Function:\n-                return self._print(expr.base, exp=self._print(expr.exp))\n+                return self._print(expr.base, exp=self._print(expr.exp)) if not isinstance(expr.base, SingularityFunction) else self._print_SingularityFunctionWithExp(expr, exp=self._print(expr.exp))\n             else:\n                 tex = r\"%s^{%s}\"\n                 return self._helper_print_standard_power(expr, tex)\n@@ -2709,6 +2709,24 @@\n         s = super().emptyPrinter(expr)\n \n         return r\"\\mathtt{\\text{%s}}\" % latex_escape(s)\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n \n \n def translate(s):\n",
+   "edits": [
+    "replaced 1 lines at sympy/printing/latex.py:651",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 156,
+    "regressions": [
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita",
+     "sympy/printing/tests/test_latex.py::test_latex_basic",
+     "sympy/printing/tests/test_latex.py::test_latex_bessel",
+     "sympy/printing/tests/test_latex.py::test_latex_euler",
+     "sympy/printing/tests/test_latex.py::test_latex_fresnel",
+     "sympy/printing/tests/test_latex.py::test_latex_functions",
+     "sympy/printing/tests/test_latex.py::test_latex_log",
+     "sympy/printing/tests/test_latex.py::test_latex_mathieu",
+     "sympy/printing/tests/test_latex.py::test_latex_numbers"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_basic": "fail: NameError: name 'SingularityFunction' is not defined"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity",
+      "after": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity"
+     },
+     {
+      "i": 2,
+      "before": "566",
+      "after": "566"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'shear_force' is not defined",
+      "after": "NameError: name 'shear_force' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 3,
+   "step": 14,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -648,7 +648,7 @@\n             return self._print_Mul(expr)\n         else:\n             if expr.base.is_Function:\n-                return self._print(expr.base, exp=self._print(expr.exp))\n+                return self._print(expr.base, exp=self._print(expr.exp)) if not isinstance(expr.base, SingularityFunction) else self._print_SingularityFunctionWithExp(expr, exp=self._print(expr.exp))\n             else:\n                 tex = r\"%s^{%s}\"\n                 return self._helper_print_standard_power(expr, tex)\n@@ -2709,6 +2709,30 @@\n         s = super().emptyPrinter(expr)\n \n         return r\"\\mathtt{\\text{%s}}\" % latex_escape(s)\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n \n \n def translate(s):\n",
+   "edits": [
+    "replaced 1 lines at sympy/printing/latex.py:651",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 156,
+    "regressions": [
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita",
+     "sympy/printing/tests/test_latex.py::test_latex_basic",
+     "sympy/printing/tests/test_latex.py::test_latex_bessel",
+     "sympy/printing/tests/test_latex.py::test_latex_euler",
+     "sympy/printing/tests/test_latex.py::test_latex_fresnel",
+     "sympy/printing/tests/test_latex.py::test_latex_functions",
+     "sympy/printing/tests/test_latex.py::test_latex_log",
+     "sympy/printing/tests/test_latex.py::test_latex_mathieu",
+     "sympy/printing/tests/test_latex.py::test_latex_numbers"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_basic": "fail: NameError: name 'SingularityFunction' is not defined"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity",
+      "after": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity"
+     },
+     {
+      "i": 2,
+      "before": "566",
+      "after": "566"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'shear_force' is not defined",
+      "after": "NameError: name 'shear_force' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 4,
+   "step": 17,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -648,7 +648,7 @@\n             return self._print_Mul(expr)\n         else:\n             if expr.base.is_Function:\n-                return self._print(expr.base, exp=self._print(expr.exp))\n+                return self._print(expr.base, exp=self._print(expr.exp)) if not isinstance(expr.base, SingularityFunction) else self._print_SingularityFunctionWithExp(expr, exp=self._print(expr.exp))\n             else:\n                 tex = r\"%s^{%s}\"\n                 return self._helper_print_standard_power(expr, tex)\n@@ -2709,6 +2709,36 @@\n         s = super().emptyPrinter(expr)\n \n         return r\"\\mathtt{\\text{%s}}\" % latex_escape(s)\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n+\n+    def _print_SingularityFunctionWithExp(self, expr, exp):\n+        shift = self._print(expr.args[0] - expr.args[1])\n+        power = self._print(expr.args[2])\n+        tex = r\"{\\left\\langle %s \\right\\rangle}^{%s}\" % (shift, exp)\n+        return tex\n \n \n def translate(s):\n",
+   "edits": [
+    "replaced 1 lines at sympy/printing/latex.py:651",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_SingularityFunction",
+    "added to sympy/printing/latex.py:LatexPrinter"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 156,
+    "regressions": [
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita",
+     "sympy/printing/tests/test_latex.py::test_latex_basic",
+     "sympy/printing/tests/test_latex.py::test_latex_bessel",
+     "sympy/printing/tests/test_latex.py::test_latex_euler",
+     "sympy/printing/tests/test_latex.py::test_latex_fresnel",
+     "sympy/printing/tests/test_latex.py::test_latex_functions",
+     "sympy/printing/tests/test_latex.py::test_latex_log",
+     "sympy/printing/tests/test_latex.py::test_latex_mathieu",
+     "sympy/printing/tests/test_latex.py::test_latex_numbers"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/printing/tests/test_latex.py::test_latex_DiracDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_Heaviside": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_KroneckerDelta": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_LeviCivita": "fail: NameError: name 'SingularityFunction' is not defined",
+     "sympy/printing/tests/test_latex.py::test_latex_basic": "fail: NameError: name 'SingularityFunction' is not defined"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity",
+      "after": "F*SingularityFunction(x, L/2, 0) - (F*SingularityFunction(L, 0, -1)*SingularityFunction(L, L/2, 1)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2) - F*SingularityFunction(L, 0, 0)*SingularityFunction(L, L/2, 0)/(SingularityFunction(L, 0, -1)*SingularityFunction(L, 0, 1) - SingularityFunction(L, 0, 0)**2))*SingularityFunction(x, 0, 0) - (-F*Singularity"
+     },
+     {
+      "i": 2,
+      "before": "566",
+      "after": "566"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'shear_force' is not defined",
+      "after": "NameError: name 'shear_force' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    -12,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 128517,
+  "output_tokens": 2124,
+  "seconds": 39.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 51.3
+}

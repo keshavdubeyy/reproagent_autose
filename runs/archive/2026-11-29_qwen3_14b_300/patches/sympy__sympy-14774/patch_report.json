@@ -1,0 +1,218 @@
+{
+ "instance_id": "sympy__sympy-14774",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/sympy__sympy-14774/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/printing/latex.py:LatexPrinter._print_Function",
+  "sympy/printing/latex.py:LatexPrinter"
+ ],
+ "paged_in": [],
+ "plan": [
+  "LatexPrinter: In the `_print_Function` method, update the `inv_trig_table` list to include 'acsc' and 'asec' so that they are recognized as inverse trigonometric functions that should be rendered with the 'arc' prefix when `inv_trig_style='full'` is specified."
+ ],
+ "new_methods": [],
+ "statements": 4,
+ "tests_before": 121,
+ "best": 0,
+ "verified": true,
+ "confirmed": true,
+ "verdict": "confirmed",
+ "evidence_lines": 1,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_print_Function",
+    "observed": "The LaTeX output for acsc and asec does not use the 'arc' prefix when inv_trig_style='full' is specified. This is because the inv_trig_table list does not include 'acsc' and 'asec'.",
+    "expected": "The LaTeX output for acsc and asec should use the 'arc' prefix when inv_trig_style='full' is specified. This requires adding 'acsc' and 'asec' to the inv_trig_table list.",
+    "cause": "The inv_trig_table list is incomplete, as it does not include 'acsc' and 'asec'. This is the root cause of the issue, as these functions are not being recognized as inverse trigonometric functions that should be rendered with the 'arc' prefix when inv_trig_style='full' is specified.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": 0,
+  "turns_used": 4,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 4502,
+    "output_tokens": 21,
+    "seconds": 2.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_print_Function"
+      },
+      "result": "sympy/printing/latex.py:LatexPrinter._print_Function (lines 715-782):\n    def _print_Function(self, expr, exp=None):\n        r'''\n        Render functions to LaTeX, handling functions that LaTeX knows about\n        e.g., sin, cos, ... by using the proper LaTeX command (\\sin, \\cos, ...).\n        For single-letter function names, render them as regular LaTeX math\n        symbols. For multi-letter function names that LaTeX does not know\n        about, (e.g., Li, sech) use \\operatorname{} so that the function name\n        is rendered in Roman font and LaTeX handles spacing properly.\n\n        expr is the expression involving the function\n        exp is an exponent\n        '''\n        func = expr.func.__name__\n        if hasattr(self, '_print_' + func) and \\\n            not isinstance(expr.func, UndefinedFunction):\n            return getattr(self, '_print_' + func)(expr, exp)\n        else:\n            args = [ str(self._print(arg)) for arg in expr.args ]\n            # How inverse trig functions should be displayed, formats are:\n            # abbreviated: asin, full: arcsin, power: sin^-1\n            inv_trig_style = self._settings['inv_trig_style']\n            # If we are dealing with a power-style inverse trig function\n            inv_trig_power_case = False\n            # If it is applicable to fold the argument brackets\n            can_fold_brackets = self._settings['fold_func_brackets'] and \\\n                len(args) == 1 and \\\n                not self._needs_function_brackets(expr.args[0])\n\n            inv_trig_table = [\"asin\", \"acos\", \"atan\", \"acot\"]\n\n            # If the function is an inverse trig function, handle the style\n            if func in inv_trig_table:\n                if inv_trig_style == \"abbreviated\":\n                    func = func\n                elif inv_trig_style == \"full\":\n                    func = \"arc\" + func[1:]\n                elif inv_trig_style == \"power\":\n                    func = func[1:]\n                    inv_trig_power_case = True\n\n                    # Can never fold brackets if we're raised to a power\n                    if exp is not None:\n                        can_fold_brackets = False\n\n            if inv_trig_power_case:\n                if func in accepted_latex_functions:\n                    name = r\"\\%s^{-1}\" % func\n                else:\n                    name = r\"\\operatorname{%s}^{-1}\" % func\n            elif exp is not None:\n                name = r'%s^{%s}' % (self._hprint_Function(func), exp)\n            else:\n                name = self._hprint_Function(func)\n\n            if can_fold_brackets:\n                if func in accepted_latex_functions:\n                    # Wrap argument safely to avoid parse-time conflicts\n                    # with the function name itself\n                    name += r\" {%s}\"\n                else:\n                    name += r\"%s\"\n            else:\n                name += r\"{\\left (%s \\right )}\"\n\n            if inv_trig_power_case and exp is not None:\n                name += r\"^{%s}\" % exp\n\n            return name % \",\".join(args)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4982,
+    "output_tokens": 196,
+    "seconds": 2.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The inv_trig_table list is incomplete, as it does not include 'acsc' and 'asec'. This is the root cause of the issue, as these functions are not being recognized as inverse trigonometric functions that should be rendered with the 'arc' prefix when inv_trig_style='full' is specified.",
+       "function": "_print_Function",
+       "observed": "The LaTeX output for acsc and asec does not use the 'arc' prefix when inv_trig_style='full' is specified. This is because the inv_trig_table list does not include 'acsc' and 'asec'.",
+       "expected": "The LaTeX output for acsc and asec should use the 'arc' prefix when inv_trig_style='full' is specified. This requires adding 'acsc' and 'asec' to the inv_trig_table list."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 5204,
+    "output_tokens": 126,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_print_Function",
+       "justification": "Adding 'acsc' and 'asec' to the inv_trig_table list will ensure that these functions are recognized as inverse trigonometric functions that should be rendered with the 'arc' prefix when inv_trig_style='full' is specified.",
+       "new": "inv_trig_table = [\"asin\", \"acos\", \"atan\", \"acot\", \"acsc\", \"asec\"]",
+       "old": "inv_trig_table = [\"asin\", \"acos\", \"atan\", \"acot\"]"
+      },
+      "result": "Done: replaced 1 lines at sympy/printing/latex.py:743. The function now reads:\n    def _print_Function(self, expr, exp=None):\n        r'''\n        Render functions to LaTeX, handling functions that LaTeX knows about\n        e.g., sin, cos, ... by using the proper LaTeX command (\\sin, \\cos, ...).\n        For single-letter function names, render them as regular LaTeX math\n        symbols. For multi-letter function names that LaTeX does not know\n        about, (e.g., Li, sech) use \\operatorname{} so that the function name\n        is rendered in Roman font and LaTeX handles spacing properly.\n\n        expr is the expression involving the function\n        exp is an exponent\n        '''\n        func = expr.func.__name__\n        if hasattr(self, '_print_' + func) and \\\n            not isinstance(expr.func, UndefinedFunction):\n            return getattr(self, '_print_' + func)(expr, exp)\n        else:\n            args = [ str(self._print(arg)) for arg in expr.args ]\n            # How inverse trig functions should be displayed, formats are:\n            # abbreviated: asin, full: arcsin, power: sin^-1\n            inv_trig_style = self._settings['inv_trig_style']\n            # If we are dealing with a power-style inverse trig function\n            inv_trig_power_case = Fa",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 5630,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "FIXED: every line that showed the bug now works and nothing else broke.\n- `latex(acsc(x), inv_trig_style=\"full\")`: matches the expected result. Before: \"'\\\\\\\\operatorname{acsc}{\\\\\\\\left (x \\\\\\\\right )}'\"; after: \"'\\\\\\\\operatorname{arccsc}{\\\\\\\\left (x \\\\\\\\right )}'\"\nThe report expects: When inv_trig_style=\"full\" is specified, the LaTeX output should use the full function names with the 'arc' prefix: acsc(x) should render as '\\operatorname{arccsc}{\\left (x \\right )}' and asec(x) should render as '\\operatorname{arcsec}{\\left (x \\right )}', matching the behavior of asin, acos, atan, \nThe 121 existing tests of the edited module still pass.\nCall submit.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 1,
+       "bug_rows": 1,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": true,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "fixed_at_check",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -740,7 +740,7 @@\n                 len(args) == 1 and \\\n                 not self._needs_function_brackets(expr.args[0])\n \n-            inv_trig_table = [\"asin\", \"acos\", \"atan\", \"acot\"]\n+            inv_trig_table = [\"asin\", \"acos\", \"atan\", \"acot\", \"acsc\", \"asec\"]\n \n             # If the function is an inverse trig function, handle the style\n             if func in inv_trig_table:\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -740,7 +740,7 @@\n                 len(args) == 1 and \\\n                 not self._needs_function_brackets(expr.args[0])\n \n-            inv_trig_table = [\"asin\", \"acos\", \"atan\", \"acot\"]\n+            inv_trig_table = [\"asin\", \"acos\", \"atan\", \"acot\", \"acsc\", \"asec\"]\n \n             # If the function is an inverse trig function, handle the style\n             if func in inv_trig_table:\n",
+   "edits": [
+    "replaced 1 lines at sympy/printing/latex.py:743"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 1,
+    "expected": 1,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 1,
+    "bug_rows_fixed": 1,
+    "tests_run": 121,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "'\\\\operatorname{acsc}{\\\\left (x \\\\right )}'",
+      "after": "'\\\\operatorname{arccsc}{\\\\left (x \\\\right )}'",
+      "was_bug": true,
+      "changed": true,
+      "expected": true,
+      "bug_gone": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    1
+   ],
+   "verdict": "confirmed"
+  }
+ ],
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 23129,
+  "output_tokens": 449,
+  "seconds": 9.8,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 14.0
+}

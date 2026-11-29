@@ -1,0 +1,28 @@
+diff --git a/sphinx/ext/autodoc/__init__.py b/sphinx/ext/autodoc/__init__.py
+--- a/sphinx/ext/autodoc/__init__.py
++++ b/sphinx/ext/autodoc/__init__.py
+@@ -684,7 +684,8 @@
+                         return True
+                     elif name in cls.__dict__:
+                         return False
+-                    elif name in self.get_attr(cls, '__annotations__', {}):
++                    # Check if the attribute is annotated with a docstring comment
++                    if self.is_annotated_with_docstring(name, cls):
+                         return False
+                     elif isinstance(obj, ObjectMember) and obj.class_ is cls:
+                         return False
+@@ -969,6 +970,14 @@
+         # document members, if possible
+         self.document_members(all_members)
+ 
++    def is_annotated_with_docstring(self, name: str, cls: Any) -> bool:
++        """Check if the attribute is annotated with a docstring comment."""
++        # Check if the attribute is in __annotations__ and has a docstring comment
++        if name in self.get_attr(cls, '__annotations__', {}):
++            # Check if the docstring comment exists for the annotated attribute
++            return any(line.strip().startswith('#') for line in inspect.getsource(cls).split('\n') if line.lstrip().startswith(name))
++        return False
++
+ 
+ class ModuleDocumenter(Documenter):
+     """

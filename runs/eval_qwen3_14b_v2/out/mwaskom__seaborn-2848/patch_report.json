@@ -1,0 +1,546 @@
+{
+ "instance_id": "mwaskom__seaborn-2848",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/mwaskom__seaborn-2848/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "seaborn/_oldcore.py:HueMapping._lookup_single",
+  "seaborn/_oldcore.py:HueMapping",
+  "seaborn/_oldcore.py:VectorPlotter.comp_data",
+  "seaborn/_oldcore.py:VectorPlotter.iter_data",
+  "seaborn/distributions.py:_DistributionPlotter.plot_univariate_density",
+  "seaborn/distributions.py:_DistributionPlotter._compute_univariate_density"
+ ],
+ "paged_in": [
+  "seaborn/_oldcore.py:VectorPlotter.comp_data",
+  "seaborn/_oldcore.py:VectorPlotter.iter_data",
+  "seaborn/distributions.py:_DistributionPlotter.plot_univariate_density",
+  "seaborn/distributions.py:_DistributionPlotter._compute_univariate_density"
+ ],
+ "plan": [
+  "HueMapping: Add a check for the type of `key` in `_lookup_single` before calling `np.isnan(key)`. If the key is not a float, skip the `np.isnan` check and handle it gracefully to avoid the TypeError.",
+  "HueMapping: Modify the `_lookup_single` method to handle non-numeric keys by checking if the key is in the `hue_order` list before attempting to use `np.isnan`. This ensures that only keys in the `hue_order` are processed, aligning with the expected behavior of ignoring other values in the `hue` column.",
+  "HueMapping: Update the `_lookup_single` method to return a default value (e.g., transparent or a placeholder color) for keys not in the `hue_order` list, ensuring that the plot is generated without errors for the specified subset of hue values."
+ ],
+ "new_methods": [],
+ "statements": 7,
+ "tests_before": 160,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 5,
+ "tests_frozen": [
+  "9cdccb6ac579bae5",
+  "24028b1abd500ae4",
+  "1e2c852ea4a77a04",
+  "124f312d37739eac"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_lookup_single",
+    "observed": "The code raises a TypeError when `np.isnan(key)` is called on a non-float value, such as a string, which is the root cause of the bug.",
+    "expected": "The code should handle non-float values gracefully and not raise a TypeError.",
+    "cause": "The line `if np.isnan(key):` assumes that `key` is a float, which is incorrect because `key` can be of any type, such as strings. This incorrect assumption leads to a `TypeError` when `np.isnan(key)` is called on a non-float value.",
+    "step": 1
+   },
+   {
+    "function": "comp_data",
+    "observed": "The error 'OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"' is raised in `comp_data` due to the use of `pd.option_context('mode.use_inf_as_null', True)` which is not supported in the current pandas version.",
+    "expected": "The `comp_data` function should handle the data processing without raising an error, and `iter_data` should filter the data based on `hue_order` to ensure only the specified hues are plotted.",
+    "cause": "The error is not resolved because the `comp_data` and `iter_data` functions are also involved in the processing of the data. Specifically, `comp_data` uses `pd.option_context('mode.use_inf_as_null', True)` which may be causing issues with the data processing, and `iter_data` may not be properly handling the filtering of data based on `hue_order`.",
+    "step": 6
+   },
+   {
+    "function": "iter_data",
+    "observed": "The `iter_data` function does not filter the data based on `hue_order`, leading to the inclusion of all hue values and the subsequent error when non-numeric keys are processed.",
+    "expected": "The `iter_data` function should filter the data based on `hue_order` to ensure only the specified hues are plotted.",
+    "cause": "The `iter_data` function does not filter the data based on `hue_order`, leading to the inclusion of all hue values, which is not the expected behavior. This results in the error when non-numeric keys are processed.",
+    "step": 13
+   },
+   {
+    "function": "comp_data",
+    "observed": "The `comp_data` function is using `pd.option_context('mode.use_inf_as_null', True)` which is causing an error in the current pandas version.",
+    "expected": "The `comp_data` function should not use `pd.option_context('mode.use_inf_as_null', True)` as it is not supported in the current pandas version.",
+    "cause": "The error is still occurring because the `comp_data` function is using `pd.option_context('mode.use_inf_as_null', True)` which is not supported in the current pandas version. This is causing the 'OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"' error.",
+    "step": 17
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/seaborn/_oldcore.py b/seaborn/_oldcore.py\n--- a/seaborn/_oldcore.py\n+++ b/seaborn/_oldcore.py\n@@ -154,7 +154,7 @@\n             try:\n                 normed = self.norm(key)\n             except TypeError as err:\n-                if np.isnan(key):\n+                if isinstance(key, float) and np.isnan(key):\n                     value = (0, 0, 0, 0)\n                 else:\n                     raise err\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/seaborn/_oldcore.py b/seaborn/_oldcore.py\n--- a/seaborn/_oldcore.py\n+++ b/seaborn/_oldcore.py\n@@ -154,7 +154,7 @@\n             try:\n                 normed = self.norm(key)\n             except TypeError as err:\n-                if np.isnan(key):\n+                if isinstance(key, float) and np.isnan(key):\n                     value = (0, 0, 0, 0)\n                 else:\n                     raise err\n",
+   "edits": [
+    "replaced 4 lines at seaborn/_oldcore.py:157"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 5,
+    "wrong": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 160,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'iris' is not defined",
+      "after": "NameError: name 'iris' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 4,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -5,
+    0,
+    0
+   ],
+   "paged_in": [
+    "seaborn/_oldcore.py:VectorPlotter.comp_data",
+    "seaborn/_oldcore.py:VectorPlotter.iter_data"
+   ]
+  },
+  {
+   "n": 1,
+   "step": 15,
+   "diff": "diff --git a/seaborn/_oldcore.py b/seaborn/_oldcore.py\n--- a/seaborn/_oldcore.py\n+++ b/seaborn/_oldcore.py\n@@ -154,7 +154,7 @@\n             try:\n                 normed = self.norm(key)\n             except TypeError as err:\n-                if np.isnan(key):\n+                if isinstance(key, float) and np.isnan(key):\n                     value = (0, 0, 0, 0)\n                 else:\n                     raise err\n@@ -1100,6 +1100,8 @@\n                             # it is similar to GH2419, but more complicated because\n                             # supporting `order` in categorical plots is tricky\n                             orig = orig[orig.isin(self.var_levels[var])]\n+                        if 'hue_order' in self.kwargs:\n+                            orig = orig[orig.isin(self.kwargs['hue_order'])]\n                     comp = pd.to_numeric(converter.convert_units(orig))\n                     if converter.get_scale() == \"log\":\n                         comp = np.log10(comp)\n",
+   "edits": [
+    "replaced 4 lines at seaborn/_oldcore.py:157",
+    "replaced 5 lines at seaborn/_oldcore.py:1098"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 5,
+    "wrong": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 160,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'iris' is not defined",
+      "after": "NameError: name 'iris' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 4,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "after": "OptionError: \"No such keys(s): 'mode.use_inf_as_null'\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        1470
+       ],
+       [
+        "seaborn/distributions.py",
+        1703
+       ],
+       [
+        "seaborn/distributions.py",
+        921
+       ],
+       [
+        "seaborn/distributions.py",
+        322
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1005
+       ],
+       [
+        "seaborn/_oldcore.py",
+        1096
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -5,
+    0,
+    0
+   ],
+   "paged_in": [
+    "seaborn/distributions.py:_DistributionPlotter.plot_univariate_density",
+    "seaborn/distributions.py:_DistributionPlotter._compute_univariate_density"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 90356,
+  "output_tokens": 1721,
+  "seconds": 34.1,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 117.0
+}

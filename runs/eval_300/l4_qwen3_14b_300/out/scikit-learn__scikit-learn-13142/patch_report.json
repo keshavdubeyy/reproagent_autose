@@ -1,0 +1,478 @@
+{
+ "instance_id": "scikit-learn__scikit-learn-13142",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/scikit-learn__scikit-learn-13142/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sklearn/mixture/base.py:BaseMixture.fit_predict",
+  "sklearn/mixture/base.py:BaseMixture.predict",
+  "sklearn/mixture/base.py:BaseMixture"
+ ],
+ "paged_in": [],
+ "plan": [
+  "BaseMixture: Add a new method `_set_best_parameters` that stores the best parameters found during the fitting process when `n_init > 1`.",
+  "BaseMixture: Modify the `fit` method to call `_set_best_parameters` after the fitting process completes, ensuring that the best parameters are stored.",
+  "BaseMixture: Modify the `predict` method to use the best parameters stored by `_set_best_parameters` instead of the parameters from the last initialization.",
+  "BaseMixture: Modify the `fit_predict` method to ensure that the best parameters are used for prediction, just like in `fit`."
+ ],
+ "new_methods": [],
+ "statements": 8,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "predict",
+    "observed": "The predict method uses the parameters from the last initialization instead of the best parameters found across all initializations when n_init > 1. This leads to different results compared to fit_predict when n_init > 1.",
+    "expected": "The predict method should use the best parameters found during the fitting process, just like fit_predict, to ensure consistent results when n_init > 1.",
+    "cause": "The predict method does not use the best parameters found during the fitting process when n_init > 1. This is because the best parameters are not stored or used in the predict method.",
+    "step": 3
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [
+   {
+    "function": "fit",
+    "changed": 71,
+    "of": 24,
+    "justification": "The fit method needs to store the best parameters found during the fitting process when n_init > 1. This requires modifying the fit method to call _set_parameters with the best parameters stored during fitting."
+   }
+  ],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 11,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 4313,
+    "output_tokens": 23,
+    "seconds": 1.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "BaseMixture.predict"
+      },
+      "result": "Unknown function 'BaseMixture.predict'; you may view: fit_predict, predict, BaseMixture, __init__, _check_initial_parameters, _check_parameters, _initialize_parameters, _initialize, fit, _e_step, _m_step, _check_is_fitted, _get_parameters, _set_parameters, score_samples, score, predict_proba, sample, _estimate_weighted_log_prob, _estimate_log_weights, _estimate_log_prob, _estimate_log_prob_resp, _print_verbose_msg_init_beg, _print_verbose_msg_iter_end, _print_verbose_msg_init_end",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4465,
+    "output_tokens": 20,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "fit_predict"
+      },
+      "result": "sklearn/mixture/base.py:BaseMixture.fit_predict (lines 194-276):\n    def fit_predict(self, X, y=None):\n        \"\"\"Estimate model parameters using X and predict the labels for X.\n\n        The method fits the model n_init times and sets the parameters with\n        which the model has the largest likelihood or lower bound. Within each\n        trial, the method iterates between E-step and M-step for `max_iter`\n        times until the change of likelihood or lower bound is less than\n        `tol`, otherwise, a `ConvergenceWarning` is raised. After fitting, it\n        predicts the most probable label for the input data points.\n\n        .. versionadded:: 0.20\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        labels : array, shape (n_samples,)\n            Component labels.\n        \"\"\"\n        X = _check_X(X, self.n_components, ensure_min_samples=2)\n        self._check_initial_parameters(X)\n\n        # if we enable warm_start, we will have a unique initialisation\n        do_init = not(self.warm_start and hasattr(self, 'converged_'))\n        n_init = self.n_init if do_init else 1\n\n        max_lower_bound = -np.infty\n        self.converged_ = False\n\n        random_state = check_random_state(self.random_state)\n\n        n_samples, _ = X.shape\n        for init in range(n_init):\n            self._print_verbose_msg_init_beg(init)\n\n            if do_init:\n                self._initialize_parameters(X, random_state)\n\n            lower_bound = (-np.infty if do_init else self.lower_bound_)\n\n            for n_iter in range(1, self.max_iter + 1):\n                prev_lower_bound = lower_bound\n\n                log_prob_norm, log_resp = self._e_step(X)\n                self._m_step(X, log_resp)\n                lower_bound = self._compute_lower_bound(\n                    log_resp, log_prob_norm)\n\n                change = lower_bound - prev_lower_bound\n                self._print_verbose_msg_iter_end(n_iter, change)\n\n                if abs(change) < self.tol:\n                    self.converged_ = True\n                    break\n\n            self._print_verbose_msg_init_end(lower_bound)\n\n            if lower_bound > max_lower_bound:\n                max_lower_bound = lower_bound\n                best_params = self._get_parameters()\n                best_n_iter = n_iter\n\n        # Always do a final e-step to guarantee that the labels returned by\n        # fit_predict(X) are always consistent with fit(X).predict(X)\n        # for any value of max_iter and tol (and any random_state).\n        _, log_resp = self._e_step(X)\n\n        if not self.converged_:\n            warnings.warn('Initialization %d did not converge. '\n                          'Try different init parameters, '\n                          'or increase max_iter, tol '\n                          'or check for degenerate data.'\n                          % (init + 1), ConvergenceWarning)\n\n        self._set_parameters(best_params)\n        self.n_iter_ = best_n_iter\n        self.lower_bound_ = max_lower_bound\n\n        return log_resp.argmax(axis=1)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4942,
+    "output_tokens": 19,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "predict"
+      },
+      "result": "sklearn/mixture/base.py:BaseMixture.predict (lines 358-374):\n    def predict(self, X):\n        \"\"\"Predict the labels for the data samples in X using trained model.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        labels : array, shape (n_samples,)\n            Component labels.\n        \"\"\"\n        self._check_is_fitted()\n        X = _check_X(X, None, self.means_.shape[1])\n        return self._estimate_weighted_log_prob(X).argmax(axis=1)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 5120,
+    "output_tokens": 141,
+    "seconds": 2.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "predict",
+       "observed": "The predict method uses the parameters from the last initialization instead of the best parameters found across all initializations when n_init > 1. This leads to different results compared to fit_predict when n_init > 1.",
+       "expected": "The predict method should use the best parameters found during the fitting process, just like fit_predict, to ensure consistent results when n_init > 1.",
+       "cause": "The predict method does not use the best parameters found during the fitting process when n_init > 1. This is because the best parameters are not stored or used in the predict method."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5307,
+    "output_tokens": 234,
+    "seconds": 3.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def predict(self, X):\n        \"\"\"Predict the labels for the data samples in X using trained model.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        labels : array, shape (n_samples,)\n            Component labels.\n        \"\"\"\n        self._check_is_fitted()\n        X = _check_X(X, None, self.means_.shape[1])\n        # Use the best parameters found during fitting\n        self._set_parameters(self.best_params_)\n        return self._estimate_weighted_log_prob(X).argmax(axis=1)",
+       "function": "predict",
+       "justification": "The predict method needs to use the best parameters found during the fitting process when n_init > 1. This requires modifying the predict method to call _set_parameters with the best parameters stored during fitting."
+      },
+      "result": "Done: rewrote sklearn/mixture/base.py:BaseMixture.predict. The function now reads:\n    def predict(self, X):\n        \"\"\"Predict the labels for the data samples in X using trained model.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        labels : array, shape (n_samples,)\n            Component labels.\n        \"\"\"\n        self._check_is_fitted()\n        X = _check_X(X, None, self.means_.shape[1])\n        # Use the best parameters found during fitting\n        self._set_parameters(self.best_params_)\n        return self._estimate_weighted_log_prob(X).argmax(axis=1)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5720,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: fit_predict(X) should return identical cluster labels to calling fit(X).predict(X) on the same data, where the labels are computed using the best parameters found across all n_init initializations.\nfit_predict(X) should return identical cluster labels to calling fit(X).predict(X) on the same data, w\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 5891,
+    "output_tokens": 676,
+    "seconds": 9.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def fit(self, X, y=None):\n        \"\"\"Estimate model parameters.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        self : object\n            Returns self.\n        \"\"\"\n        X = _check_X(X, self.n_components, ensure_min_samples=2)\n        self._check_initial_parameters(X)\n\n        # if we enable warm_start, we will have a unique initialisation\n        do_init = not (self.warm_start and hasattr(self, 'converged_'))\n        n_init = self.n_init if do_init else 1\n\n        max_lower_bound = -np.infty\n        self.converged_ = False\n\n        random_state = check_random_state(self.random_state)\n\n        n_samples, _ = X.shape\n        for init in range(n_init):\n            self._print_verbose_msg_init_beg(init)\n\n            if do_init:\n                self._initialize_parameters(X, random_state)\n\n            lower_bound = (-np.infty if do_init else self.lower_bound_)\n\n            for n_iter in range(1, self.max_iter + 1):\n                prev_lower_bound = lower_bound\n\n                log_prob_norm, log_resp = self._e_step(X)\n                self._m_step(X, log_resp)\n                lower_bound = self._compute_lower_bound(\n                    log_resp, log_prob_norm)\n\n                change = lower_bound - prev_lower_bound\n                self._print_verbose_msg_iter_end(n_iter, change)\n\n                if abs(change) < self.tol:\n                    self.converged_ = True\n                    break\n\n            self._print_verbose_msg_init_end(lower_bound)\n\n            if lower_bound > max_lower_bound:\n                max_lower_bound = lower_bound\n                best_params = self._get_parameters()\n                best_n_iter = n_iter\n\n        # Always do a final e-step to guarantee that the labels returned by\n        # fit_predict(X) are always consistent with fit(X).predict(X)\n        # for any value of max_iter and tol (and any random_state).\n        _, log_resp = self._e_step(X)\n\n        if not self.converged_:\n            warnings.warn('Initialization %d did not converge. '\n                          'Try different init parameters, '\n                          'or increase max_iter, tol '\n                          'or check for degenerate data.'\n                          % (init + 1), ConvergenceWarning)\n\n        self._set_parameters(best_params)\n        self.n_iter_ = best_n_iter\n        self.lower_bound_ = max_lower_bound\n\n        return self",
+       "function": "fit",
+       "justification": "The fit method needs to store the best parameters found during the fitting process when n_init > 1. This requires modifying the fit method to call _set_parameters with the best parameters stored during fitting."
+      },
+      "result": "Done: rewrote sklearn/mixture/base.py:BaseMixture.fit. The function now reads:\n    def fit(self, X, y=None):\n        \"\"\"Estimate model parameters.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        self : object\n            Returns self.\n        \"\"\"\n        X = _check_X(X, self.n_components, ensure_min_samples=2)\n        self._check_initial_parameters(X)\n\n        # if we enable warm_start, we will have a unique initialisation\n        do_init = not (self.warm_start and hasattr(self, 'converged_'))\n        n_init = self.n_init if do_init else 1\n\n        max_lower_bound = -np.infty\n        self.converged_ = False\n\n        random_state = check_random_state(self.random_state)\n\n        n_samples, _ = X.shape\n        for init in range(n_init):\n            self._print_verbose_msg_init_beg(init)\n\n            if do_init:\n                self._initialize_parameters(X, random_state)\n\n            lower_bound = (-np.infty if do_init else self.lower_bound_)\n\n            for n_iter in range(1, self.max_iter + 1):\n                prev_lower_bound = lower_bound\n\n                log_pr",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 6874,
+    "output_tokens": 107,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def _set_best_parameters(self, params):\n        \"\"\"Store the best parameters found during fitting.\"\"\"\n        self.best_params_ = params",
+       "function": "(new method)",
+       "justification": "A new method _set_best_parameters is needed to store the best parameters found during the fitting process when n_init > 1. This will allow the predict method to use these best parameters for consistent results."
+      },
+      "result": "Done: added to sklearn/mixture/base.py:BaseMixture.",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 7007,
+    "output_tokens": 688,
+    "seconds": 9.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "function": "fit",
+       "justification": "The fit method needs to store the best parameters found during the fitting process when n_init > 1. This requires modifying the fit method to call _set_best_parameters with the best parameters stored during fitting.",
+       "code": "    def fit(self, X, y=None):\n        \"\"\"Estimate model parameters.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        self : object\n            Returns self.\n        \"\"\"\n        X = _check_X(X, self.n_components, ensure_min_samples=2)\n        self._check_initial_parameters(X)\n\n        # if we enable warm_start, we will have a unique initialisation\n        do_init = not (self.warm_start and hasattr(self, 'converged_'))\n        n_init = self.n_init if do_init else 1\n\n        max_lower_bound = -np.infty\n        self.converged_ = False\n\n        random_state = check_random_state(self.random_state)\n\n        n_samples, _ = X.shape\n        for init in range(n_init):\n            self._print_verbose_msg_init_beg(init)\n\n            if do_init:\n                self._initialize_parameters(X, random_state)\n\n            lower_bound = (-np.infty if do_init else self.lower_bound_)\n\n            for n_iter in range(1, self.max_iter + 1):\n                prev_lower_bound = lower_bound\n\n                log_prob_norm, log_resp = self._e_step(X)\n                self._m_step(X, log_resp)\n                lower_bound = self._compute_lower_bound(\n                    log_resp, log_prob_norm)\n\n                change = lower_bound - prev_lower_bound\n                self._print_verbose_msg_iter_end(n_iter, change)\n\n                if abs(change) < self.tol:\n                    self.converged_ = True\n                    break\n\n            self._print_verbose_msg_init_end(lower_bound)\n\n            if lower_bound > max_lower_bound:\n                max_lower_bound = lower_bound\n                best_params = self._get_parameters()\n                best_n_iter = n_iter\n\n        # Always do a final e-step to guarantee that the labels returned by\n        # fit_predict(X) are always consistent with fit(X).predict(X)\n        # for any value of max_iter and tol (and any random_state).\n        _, log_resp = self._e_step(X)\n\n        if not self.converged_:\n            warnings.warn('Initialization %d did not converge. '\n                          'Try different init parameters, '\n                          'or increase max_iter, tol '\n                          'or check for degenerate data.'\n                          % (init + 1), ConvergenceWarning)\n\n        self._set_best_parameters(best_params)\n        self.n_iter_ = best_n_iter\n        self.lower_bound_ = max_lower_bound\n\n        return self"
+      },
+      "result": "Done: rewrote sklearn/mixture/base.py:BaseMixture.fit. The function now reads:\n    def fit(self, X, y=None):\n        \"\"\"Estimate model parameters.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_samples, n_features)\n            List of n_features-dimensional data points. Each row\n            corresponds to a single data point.\n\n        Returns\n        -------\n        self : object\n            Returns self.\n        \"\"\"\n        X = _check_X(X, self.n_components, ensure_min_samples=2)\n        self._check_initial_parameters(X)\n\n        # if we enable warm_start, we will have a unique initialisation\n        do_init = not (self.warm_start and hasattr(self, 'converged_'))\n        n_init = self.n_init if do_init else 1\n\n        max_lower_bound = -np.infty\n        self.converged_ = False\n\n        random_state = check_random_state(self.random_state)\n\n        n_samples, _ = X.shape\n        for init in range(n_init):\n            self._print_verbose_msg_init_beg(init)\n\n            if do_init:\n                self._initialize_parameters(X, random_state)\n\n            lower_bound = (-np.infty if do_init else self.lower_bound_)\n\n            for n_iter in range(1, self.max_iter + 1):\n                prev_lower_bound = lower_bound\n\n                log_pr",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 7992,
+    "output_tokens": 16,
+    "seconds": 0.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: fit_predict(X) should return identical cluster labels to calling fit(X).predict(X) on the same data, where the labels are computed using the best parameters found across all n_init initializations.\nfit_predict(X) should return identical cluster labels to calling fit(X).predict(X) on the same data, w\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 1,
+       "became_best": false,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 10,
+    "content": "",
+    "prompt_tokens": 8163,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sklearn/mixture/base.py b/sklearn/mixture/base.py\n--- a/sklearn/mixture/base.py\n+++ b/sklearn/mixture/base.py\n@@ -371,6 +371,8 @@\n         \"\"\"\n         self._check_is_fitted()\n         X = _check_X(X, None, self.means_.shape[1])\n+        # Use the best parameters found during fitting\n+        self._set_parameters(self.best_params_)\n         return self._estimate_weighted_log_prob(X).argmax(axis=1)\n \n     def predict_proba(self, X):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 5,
+   "diff": "diff --git a/sklearn/mixture/base.py b/sklearn/mixture/base.py\n--- a/sklearn/mixture/base.py\n+++ b/sklearn/mixture/base.py\n@@ -371,6 +371,8 @@\n         \"\"\"\n         self._check_is_fitted()\n         X = _check_X(X, None, self.means_.shape[1])\n+        # Use the best parameters found during fitting\n+        self._set_parameters(self.best_params_)\n         return self._estimate_weighted_log_prob(X).argmax(axis=1)\n \n     def predict_proba(self, X):\n",
+   "edits": [
+    "rewrote sklearn/mixture/base.py:BaseMixture.predict"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'python' is not defined",
+      "after": "NameError: name 'python' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'GaussianMixture' is not defined",
+      "after": "NameError: name 'GaussianMixture' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'GaussianMixture' is not defined",
+      "after": "NameError: name 'GaussianMixture' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'assert_array_equal' is not defined",
+      "after": "NameError: name 'assert_array_equal' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "NameError: name 'msg' is not defined",
+      "after": "NameError: name 'msg' is not defined"
+     },
+     {
+      "i": 6,
+      "before": "NameError: name 'fit_predict' is not defined",
+      "after": "NameError: name 'fit_predict' is not defined"
+     },
+     {
+      "i": 7,
+      "before": "NameError: name 'predict' is not defined",
+      "after": "NameError: name 'predict' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  },
+  {
+   "n": 1,
+   "step": 9,
+   "diff": "diff --git a/sklearn/mixture/base.py b/sklearn/mixture/base.py\n--- a/sklearn/mixture/base.py\n+++ b/sklearn/mixture/base.py\n@@ -167,16 +167,7 @@\n         pass\n \n     def fit(self, X, y=None):\n-        \"\"\"Estimate model parameters with the EM algorithm.\n-\n-        The method fits the model ``n_init`` times and sets the parameters with\n-        which the model has the largest likelihood or lower bound. Within each\n-        trial, the method iterates between E-step and M-step for ``max_iter``\n-        times until the change of likelihood or lower bound is less than\n-        ``tol``, otherwise, a ``ConvergenceWarning`` is raised.\n-        If ``warm_start`` is ``True``, then ``n_init`` is ignored and a single\n-        initialization is performed upon the first call. Upon consecutive\n-        calls, training starts where it left off.\n+        \"\"\"Estimate model parameters.\n \n         Parameters\n         ----------\n@@ -186,9 +177,68 @@\n \n         Returns\n         -------\n-        self\n-        \"\"\"\n-        self.fit_predict(X, y)\n+        self : object\n+            Returns self.\n+        \"\"\"\n+        X = _check_X(X, self.n_components, ensure_min_samples=2)\n+        self._check_initial_parameters(X)\n+\n+        # if we enable warm_start, we will have a unique initialisation\n+        do_init = not (self.warm_start and hasattr(self, 'converged_'))\n+        n_init = self.n_init if do_init else 1\n+\n+        max_lower_bound = -np.infty\n+        self.converged_ = False\n+\n+        random_state = check_random_state(self.random_state)\n+\n+        n_samples, _ = X.shape\n+        for init in range(n_init):\n+            self._print_verbose_msg_init_beg(init)\n+\n+            if do_init:\n+                self._initialize_parameters(X, random_state)\n+\n+            lower_bound = (-np.infty if do_init else self.lower_bound_)\n+\n+            for n_iter in range(1, self.max_iter + 1):\n+                prev_lower_bound = lower_bound\n+\n+                log_prob_norm, log_resp = self._e_step(X)\n+                self._m_step(X, log_resp)\n+                lower_bound = self._compute_lower_bound(\n+                    log_resp, log_prob_norm)\n+\n+                change = lower_bound - prev_lower_bound\n+                self._print_verbose_msg_iter_end(n_iter, change)\n+\n+                if abs(change) < self.tol:\n+                    self.converged_ = True\n+                    break\n+\n+            self._print_verbose_msg_init_end(lower_bound)\n+\n+            if lower_bound > max_lower_bound:\n+                max_lower_bound = lower_bound\n+                best_params = self._get_parameters()\n+                best_n_iter = n_iter\n+\n+        # Always do a final e-step to guarantee that the labels returned by\n+        # fit_predict(X) are always consistent with fit(X).predict(X)\n+        # for any value of max_iter and tol (and any random_state).\n+        _, log_resp = self._e_step(X)\n+\n+        if not self.converged_:\n+            warnings.warn('Initialization %d did not converge. '\n+                          'Try different init parameters, '\n+                          'or increase max_iter, tol '\n+                          'or check for degenerate data.'\n+                          % (init + 1), ConvergenceWarning)\n+\n+        self._set_best_parameters(best_params)\n+        self.n_iter_ = best_n_iter\n+        self.lower_bound_ = max_lower_bound\n+\n         return self\n \n     def fit_predict(self, X, y=None):\n@@ -371,6 +421,8 @@\n         \"\"\"\n         self._check_is_fitted()\n         X = _check_X(X, None, self.means_.shape[1])\n+        # Use the best parameters found during fitting\n+        self._set_parameters(self.best_params_)\n         return self._estimate_weighted_log_prob(X).argmax(axis=1)\n \n     def predict_proba(self, X):\n@@ -534,3 +586,7 @@\n         elif self.verbose >= 2:\n             print(\"Initialization converged: %s\\t time lapse %.5fs\\t ll %.5f\" %\n                   (self.converged_, time() - self._init_prev_time, ll))\n+\n+    def _set_best_parameters(self, params):\n+        \"\"\"Store the best parameters found during fitting.\"\"\"\n+        self.best_params_ = params\n",
+   "edits": [
+    "rewrote sklearn/mixture/base.py:BaseMixture.predict",
+    "rewrote sklearn/mixture/base.py:BaseMixture.fit",
+    "added to sklearn/mixture/base.py:BaseMixture",
+    "rewrote sklearn/mixture/base.py:BaseMixture.fit"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'python' is not defined",
+      "after": "NameError: name 'python' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'GaussianMixture' is not defined",
+      "after": "NameError: name 'GaussianMixture' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'GaussianMixture' is not defined",
+      "after": "NameError: name 'GaussianMixture' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'assert_array_equal' is not defined",
+      "after": "NameError: name 'assert_array_equal' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "NameError: name 'msg' is not defined",
+      "after": "NameError: name 'msg' is not defined"
+     },
+     {
+      "i": 6,
+      "before": "NameError: name 'fit_predict' is not defined",
+      "after": "NameError: name 'fit_predict' is not defined"
+     },
+     {
+      "i": 7,
+      "before": "NameError: name 'predict' is not defined",
+      "after": "NameError: name 'predict' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 12,
+  "prompt_tokens": 68751,
+  "output_tokens": 2144,
+  "seconds": 37.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 39.5
+}

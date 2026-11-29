@@ -1,0 +1,464 @@
+{
+ "instance_id": "psf__requests-863",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/psf__requests-863/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "requests/models.py:Request.__init__",
+  "requests/models.py:Request.register_hook",
+  "requests/sessions.py:Session.request"
+ ],
+ "paged_in": [],
+ "plan": [
+  "request: In the Session.request method, when initializing the hooks dictionary, ensure that if a list is provided for a hook, it is not wrapped in an additional list. Replace `hooks = from_key_val_list(hooks)` with `hooks = hooks or {}` to avoid wrapping lists in another list.",
+  "register_hook: In the Request.register_hook method, modify the code to handle lists of hooks. Instead of appending a single hook to the list, iterate over the list and append each hook individually to the event's hook list.",
+  "__init__: In the Request.__init__ method, when processing the hooks argument, ensure that if a list is provided for a hook, it is not wrapped in an additional list. Replace `self.register_hook(event=k, hook=v)` with a check that if `v` is a list, it is iterated over and each item is registered as a separate hook."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "__init__",
+    "observed": "The hooks argument is processed by calling self.register_hook(event=k, hook=v), which appends a single hook to the list. If the hook is a list, it is wrapped in an additional list, leading to a nested structure and a TypeError when the hooks are executed.",
+    "expected": "The hooks argument should accept lists of hook functions per event. If a list is provided, each hook in the list should be registered individually, not wrapped in an additional list.",
+    "cause": "The line 'self.register_hook(event=k, hook=v)' in Request.__init__ assumes that the hook is a single function, not a list. This leads to a nested list structure when a list is provided, causing a TypeError when the hooks are executed.",
+    "step": 5
+   },
+   {
+    "function": "request",
+    "observed": "The line 'hooks = from_key_val_list(hooks)' wraps list values in an additional list, leading to a nested structure and a TypeError when the hooks are executed.",
+    "expected": "The hooks parameter should be processed to accept lists of hook functions per event. If a list is provided, it should not be wrapped in an additional list.",
+    "cause": "In the Session.request method, the line 'hooks = from_key_val_list(hooks)' wraps list values in an additional list, leading to a nested structure. This causes a TypeError when the hooks are executed.",
+    "step": 7
+   },
+   {
+    "function": "register_hook",
+    "observed": "The line 'self.hooks[event].append(hook)' appends a single hook to the list. This does not handle lists of hooks, requiring users to call register_hook multiple times.",
+    "expected": "The register_hook method should handle lists of hooks by iterating over the list and appending each hook individually to the event's hook list.",
+    "cause": "In the Request.register_hook method, the line 'self.hooks[event].append(hook)' appends a single hook to the list. This does not handle lists of hooks, requiring users to call register_hook multiple times.",
+    "step": 11
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 16,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3991,
+    "output_tokens": 23,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "Request.__init__"
+      },
+      "result": "Unknown function 'Request.__init__'; you may view: __init__, register_hook, request, __repr__, _build_response, _encode_params, _encode_files, full_url, path_url, deregister_hook, send, init_poolmanager, __enter__, __exit__, close, get, options, head, post, put, patch, delete, __getstate__, __setstate__",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4106,
+    "output_tokens": 19,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "request"
+      },
+      "result": "requests/sessions.py:Session.request (lines 121-244):\n    def request(self, method, url,\n        params=None,\n        data=None,\n        headers=None,\n        cookies=None,\n        files=None,\n        auth=None,\n        timeout=None,\n        allow_redirects=True,\n        proxies=None,\n        hooks=None,\n        return_response=True,\n        config=None,\n        prefetch=None,\n        verify=None,\n        cert=None):\n\n        \"\"\"Constructs and sends a :class:`Request <Request>`.\n        Returns :class:`Response <Response>` object.\n\n        :param method: method for the new :class:`Request` object.\n        :param url: URL for the new :class:`Request` object.\n        :param params: (optional) Dictionary or bytes to be sent in the query string for the :class:`Request`.\n        :param data: (optional) Dictionary or bytes to send in the body of the :class:`Request`.\n        :param headers: (optional) Dictionary of HTTP Headers to send with the :class:`Request`.\n        :param cookies: (optional) Dict or CookieJar object to send with the :class:`Request`.\n        :param files: (optional) Dictionary of 'filename': file-like-objects for multipart encoding upload.\n        :param auth: (optional) Auth tuple or callable to enable Basic/Digest/Custom HTTP Auth.\n        :param timeout: (optional) Float describing the timeout of the request.\n        :param allow_redirects: (optional) Boolean. Set to True by default.\n        :param proxies: (optional) Dictionary mapping protocol to the URL of the proxy.\n        :param return_response: (optional) If False, an un-sent Request object will returned.\n        :param config: (optional) A configuration dictionary. See ``request.defaults`` for allowed keys and their default values.\n        :param prefetch: (optional) whether to immediately download the response content. Defaults to ``True``.\n        :param verify: (optional) if ``True``, the SSL cert will be verified. A CA_BUNDLE path can also be provided.\n        :param cert: (optional) if String, path to ssl client cert file (.pem). If Tuple, ('cert', 'key') pair.\n        \"\"\"\n\n        method = str(method).upper()\n\n        # Default empty dicts for dict params.\n        data = [] if data is None else data\n        files = [] if files is None else files\n        headers = {} if headers is None else headers\n        params = {} if params is None else params\n        hooks = {} if hooks is None else hooks\n        prefetch = prefetch if prefetch is not None else self.prefetch\n\n        # use session's hooks as defaults\n        for key, cb in list(self.hooks.items()):\n            hooks.setdefault(key, cb)\n\n        # Expand header values.\n        if headers:\n            for k, v in list(headers.items() or {}):\n                headers[k] = header_expand(v)\n\n        args = dict(\n            method=method,\n            url=url,\n            data=data,\n            params=from_key_val_list(params),\n            headers=from_key_val_list(headers),\n            cookies=cookies,\n            files=files,\n            auth=auth,\n            hooks=from_key_val_list(hooks),\n            timeout=timeout,\n            allow_redirects=allow_redirects,\n            proxies=from_key_val_list(proxies),\n            config=from_key_val_list(config),\n            prefetch=prefetch,\n            verify=verify,\n            cert=cert,\n            _poolmanager=self.poolmanager\n        )\n\n        # merge session cookies into passed-in ones\n        dead_cookies = None\n        # passed-in cookies must become a CookieJar:\n        if not isinstance(cookies, cookielib.CookieJar):\n            args['cookies'] = cookiejar_from_dict(cookies)\n            # support unsetting cookies that have been passed in with None values\n            # this is only meaningful when `cookies` is a dict ---\n            # for a real CookieJar, the client should use session.cookies.clear()\n            if cookies is not None:\n                dead_cookies = [name for name in cookies if cookies[name] is None]\n        # merge the ",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4579,
+    "output_tokens": 20,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "register_hook"
+      },
+      "result": "requests/models.py:Request.register_hook (lines 463-466):\n    def register_hook(self, event, hook):\n        \"\"\"Properly register a hook.\"\"\"\n\n        self.hooks[event].append(hook)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4658,
+    "output_tokens": 173,
+    "seconds": 2.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "Request.__init__",
+       "observed": "The hooks argument is processed by calling self.register_hook(event=k, hook=v), which appends a single hook to the list. If the hook is a list, it is wrapped in an additional list, leading to a nested structure and a TypeError when the hooks are executed.",
+       "expected": "The hooks argument should accept lists of hook functions per event. If a list is provided, each hook in the list should be registered individually, not wrapped in an additional list.",
+       "cause": "The line 'self.register_hook(event=k, hook=v)' in Request.__init__ assumes that the hook is a single function, not a list. This leads to a nested list structure when a list is provided, causing a TypeError when the hooks are executed."
+      },
+      "result": "Unknown function 'Request.__init__'; you may name: __init__, register_hook, request, __repr__, _build_response, _encode_params, _encode_files, full_url, path_url, deregister_hook, send, init_poolmanager, __enter__, __exit__, close, get, options, head, post, put, patch, delete, __getstate__, __setstate__",
+      "code_changed": false,
+      "outcome": "cause_rejected"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4924,
+    "output_tokens": 21,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "__init__"
+      },
+      "result": "requests/models.py:Request.__init__ (lines 48-177):\n    def __init__(self,\n        url=None,\n        headers=dict(),\n        files=None,\n        method=None,\n        data=dict(),\n        params=dict(),\n        auth=None,\n        cookies=None,\n        timeout=None,\n        redirect=False,\n        allow_redirects=False,\n        proxies=None,\n        hooks=None,\n        config=None,\n        prefetch=True,\n        _poolmanager=None,\n        verify=None,\n        session=None,\n        cert=None):\n\n        #: Dictionary of configurations for this request.\n        self.config = dict(config or [])\n\n        #: Float describes the timeout of the request.\n        #  (Use socket.setdefaulttimeout() as fallback)\n        self.timeout = timeout\n\n        #: Request URL.\n        #: Accept objects that have string representations.\n        try:\n            self.url = unicode(url)\n        except NameError:\n            # We're on Python 3.\n            self.url = str(url)\n        except UnicodeDecodeError:\n            self.url = url\n\n        #: Dictionary of HTTP Headers to attach to the :class:`Request <Request>`.\n        self.headers = dict(headers or [])\n\n        #: Dictionary of files to multipart upload (``{filename: content}``).\n        self.files = None\n\n        #: HTTP Method to use.\n        self.method = method\n\n        #: Dictionary, bytes or file stream of request body data to attach to the\n        #: :class:`Request <Request>`.\n        self.data = None\n\n        #: Dictionary or byte of querystring data to attach to the\n        #: :class:`Request <Request>`. The dictionary values can be lists for representing\n        #: multivalued query parameters.\n        self.params = None\n\n        #: True if :class:`Request <Request>` is part of a redirect chain (disables history\n        #: and HTTPError storage).\n        self.redirect = redirect\n\n        #: Set to True if full redirects are allowed (e.g. re-POST-ing of data at new ``Location``)\n        self.allow_redirects = allow_redirects\n\n        # Dictionary mapping protocol to the URL of the proxy (e.g. {'http': 'foo.bar:3128'})\n        self.proxies = dict(proxies or [])\n\n        for proxy_type,uri_ref in list(self.proxies.items()):\n            if not uri_ref:\n                del self.proxies[proxy_type]\n\n        # If no proxies are given, allow configuration by environment variables\n        # HTTP_PROXY and HTTPS_PROXY.\n        if not self.proxies and self.config.get('trust_env'):\n            self.proxies = get_environ_proxies()\n\n        self.data = data\n        self.params = params\n        self.files = files\n\n        #: :class:`Response <Response>` instance, containing\n        #: content and metadata of HTTP Response, once :attr:`sent <send>`.\n        self.response = Response()\n\n        #: Authentication tuple or object to attach to :class:`Request <Request>`.\n        self.auth = auth\n\n        #: CookieJar to attach to :class:`Request <Request>`.\n        if isinstance(cookies, cookielib.CookieJar):\n            self.cookies = cookies\n        else:\n            self.cookies = cookiejar_from_dict(cookies)\n\n        #: True if Request has been sent.\n        self.sent = False\n\n        #: Event-handling hooks.\n        self.hooks = {}\n\n        for event in HOOKS:\n            self.hooks[event] = []\n\n        hooks = hooks or {}\n\n        for (k, v) in list(hooks.items()):\n            self.register_hook(event=k, hook=v)\n\n        #: Session.\n        self.session = session\n\n        #: SSL Verification.\n        self.verify = verify\n\n        #: SSL Certificate\n        self.cert = cert\n\n        #: Prefetch response content\n        self.prefetch = prefetch\n\n        if headers:\n            headers = CaseInsensitiveDict(self.headers)\n        else:\n            headers = CaseInsensitiveDict()\n\n        # Add configured base headers.\n        for (k, v) in list(self.config.get('base_headers', {}).items()):\n            if k not in headers:\n                headers[k] = v\n\n        self.headers = headers\n        self._pool",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5376,
+    "output_tokens": 172,
+    "seconds": 2.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The line 'self.register_hook(event=k, hook=v)' in Request.__init__ assumes that the hook is a single function, not a list. This leads to a nested list structure when a list is provided, causing a TypeError when the hooks are executed.",
+       "expected": "The hooks argument should accept lists of hook functions per event. If a list is provided, each hook in the list should be registered individually, not wrapped in an additional list.",
+       "function": "__init__",
+       "observed": "The hooks argument is processed by calling self.register_hook(event=k, hook=v), which appends a single hook to the list. If the hook is a list, it is wrapped in an additional list, leading to a nested structure and a TypeError when the hooks are executed."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 5577,
+    "output_tokens": 106,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "__init__",
+       "old": "        for (k, v) in list(hooks.items()):\n            self.register_hook(event=k, hook=v)",
+       "new": "        for (k, v) in list(hooks.items()):\n            if isinstance(v, list):\n                for hook in v:\n                    self.register_hook(event=k, hook=hook)\n            else:\n                self.register_hook(event=k, hook=v)"
+      },
+      "result": "Done: replaced 2 lines at requests/models.py:151. The function now reads:\n    def __init__(self,\n        url=None,\n        headers=dict(),\n        files=None,\n        method=None,\n        data=dict(),\n        params=dict(),\n        auth=None,\n        cookies=None,\n        timeout=None,\n        redirect=False,\n        allow_redirects=False,\n        proxies=None,\n        hooks=None,\n        config=None,\n        prefetch=True,\n        _poolmanager=None,\n        verify=None,\n        session=None,\n        cert=None):\n\n        #: Dictionary of configurations for this request.\n        self.config = dict(config or [])\n\n        #: Float describes the timeout of the request.\n        #  (Use socket.setdefaulttimeout() as fallback)\n        self.timeout = timeout\n\n        #: Request URL.\n        #: Accept objects that have string representations.\n        try:\n            self.url = unicode(url)\n        except NameError:\n            # We're on Python 3.\n            self.url = str(url)\n        except UnicodeDecodeError:\n            self.url = url\n\n        #: Dictionary of HTTP Headers to attach to the :class:`Request <Request>`.\n        self.headers = dict(headers or [])\n\n        #: Dictionary of files to multipart upload (``{filename: content}``).\n        self.files =",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 5951,
+    "output_tokens": 135,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "In the Session.request method, the line 'hooks = from_key_val_list(hooks)' wraps list values in an additional list, leading to a nested structure. This causes a TypeError when the hooks are executed.",
+       "expected": "The hooks parameter should be processed to accept lists of hook functions per event. If a list is provided, it should not be wrapped in an additional list.",
+       "function": "request",
+       "observed": "The line 'hooks = from_key_val_list(hooks)' wraps list values in an additional list, leading to a nested structure and a TypeError when the hooks are executed."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 6115,
+    "output_tokens": 19,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "request"
+      },
+      "result": "requests/sessions.py:Session.request (lines 121-244):\n    def request(self, method, url,\n        params=None,\n        data=None,\n        headers=None,\n        cookies=None,\n        files=None,\n        auth=None,\n        timeout=None,\n        allow_redirects=True,\n        proxies=None,\n        hooks=None,\n        return_response=True,\n        config=None,\n        prefetch=None,\n        verify=None,\n        cert=None):\n\n        \"\"\"Constructs and sends a :class:`Request <Request>`.\n        Returns :class:`Response <Response>` object.\n\n        :param method: method for the new :class:`Request` object.\n        :param url: URL for the new :class:`Request` object.\n        :param params: (optional) Dictionary or bytes to be sent in the query string for the :class:`Request`.\n        :param data: (optional) Dictionary or bytes to send in the body of the :class:`Request`.\n        :param headers: (optional) Dictionary of HTTP Headers to send with the :class:`Request`.\n        :param cookies: (optional) Dict or CookieJar object to send with the :class:`Request`.\n        :param files: (optional) Dictionary of 'filename': file-like-objects for multipart encoding upload.\n        :param auth: (optional) Auth tuple or callable to enable Basic/Digest/Custom HTTP Auth.\n        :param timeout: (optional) Float describing the timeout of the request.\n        :param allow_redirects: (optional) Boolean. Set to True by default.\n        :param proxies: (optional) Dictionary mapping protocol to the URL of the proxy.\n        :param return_response: (optional) If False, an un-sent Request object will returned.\n        :param config: (optional) A configuration dictionary. See ``request.defaults`` for allowed keys and their default values.\n        :param prefetch: (optional) whether to immediately download the response content. Defaults to ``True``.\n        :param verify: (optional) if ``True``, the SSL cert will be verified. A CA_BUNDLE path can also be provided.\n        :param cert: (optional) if String, path to ssl client cert file (.pem). If Tuple, ('cert', 'key') pair.\n        \"\"\"\n\n        method = str(method).upper()\n\n        # Default empty dicts for dict params.\n        data = [] if data is None else data\n        files = [] if files is None else files\n        headers = {} if headers is None else headers\n        params = {} if params is None else params\n        hooks = {} if hooks is None else hooks\n        prefetch = prefetch if prefetch is not None else self.prefetch\n\n        # use session's hooks as defaults\n        for key, cb in list(self.hooks.items()):\n            hooks.setdefault(key, cb)\n\n        # Expand header values.\n        if headers:\n            for k, v in list(headers.items() or {}):\n                headers[k] = header_expand(v)\n\n        args = dict(\n            method=method,\n            url=url,\n            data=data,\n            params=from_key_val_list(params),\n            headers=from_key_val_list(headers),\n            cookies=cookies,\n            files=files,\n            auth=auth,\n            hooks=from_key_val_list(hooks),\n            timeout=timeout,\n            allow_redirects=allow_redirects,\n            proxies=from_key_val_list(proxies),\n            config=from_key_val_list(config),\n            prefetch=prefetch,\n            verify=verify,\n            cert=cert,\n            _poolmanager=self.poolmanager\n        )\n\n        # merge session cookies into passed-in ones\n        dead_cookies = None\n        # passed-in cookies must become a CookieJar:\n        if not isinstance(cookies, cookielib.CookieJar):\n            args['cookies'] = cookiejar_from_dict(cookies)\n            # support unsetting cookies that have been passed in with None values\n            # this is only meaningful when `cookies` is a dict ---\n            # for a real CookieJar, the client should use session.cookies.clear()\n            if cookies is not None:\n                dead_cookies = [name for name in cookies if cookies[name] is None]\n        # merge the ",
+      "code_changed": false,
+      "outcome": "view_repeat"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 6588,
+    "output_tokens": 101,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "        hooks = hooks or {}\n        # use session's hooks as defaults\n        for key, cb in list(self.hooks.items()):\n            hooks.setdefault(key, cb)",
+       "old": "        hooks = {} if hooks is None else hooks\n        # use session's hooks as defaults\n        for key, cb in list(self.hooks.items()):\n            hooks.setdefault(key, cb)",
+       "function": "request"
+      },
+      "result": "Error: the search text does not match any lines of requests/models.py exactly; copy them from the code shown (a class shown only as an outline cannot be searched: rewrite or add a method instead).\nNothing was changed.",
+      "code_changed": false,
+      "outcome": "edit_error"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 10,
+    "content": "",
+    "prompt_tokens": 6746,
+    "output_tokens": 101,
+    "seconds": 1.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "request",
+       "new": "        hooks = hooks or {}\n        # use session's hooks as defaults\n        for key, cb in list(self.hooks.items()):\n            hooks.setdefault(key, cb)",
+       "old": "        hooks = {} if hooks is None else hooks\n        # use session's hooks as defaults\n        for key, cb in list(self.hooks.items()):\n            hooks.setdefault(key, cb)"
+      },
+      "result": "Error: the search text does not match any lines of requests/models.py exactly; copy them from the code shown (a class shown only as an outline cannot be searched: rewrite or add a method instead).\nNothing was changed.",
+      "code_changed": false,
+      "outcome": "edit_error"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 11,
+    "content": "",
+    "prompt_tokens": 6904,
+    "output_tokens": 138,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "In the Request.register_hook method, the line 'self.hooks[event].append(hook)' appends a single hook to the list. This does not handle lists of hooks, requiring users to call register_hook multiple times.",
+       "expected": "The register_hook method should handle lists of hooks by iterating over the list and appending each hook individually to the event's hook list.",
+       "function": "register_hook",
+       "observed": "The line 'self.hooks[event].append(hook)' appends a single hook to the list. This does not handle lists of hooks, requiring users to call register_hook multiple times."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 12,
+    "content": "",
+    "prompt_tokens": 7071,
+    "output_tokens": 20,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "register_hook"
+      },
+      "result": "requests/models.py:Request.register_hook (lines 467-470):\n    def register_hook(self, event, hook):\n        \"\"\"Properly register a hook.\"\"\"\n\n        self.hooks[event].append(hook)",
+      "code_changed": false,
+      "outcome": "view_repeat"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 13,
+    "content": "",
+    "prompt_tokens": 7150,
+    "output_tokens": 126,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "register_hook",
+       "new": "    def register_hook(self, event, hook):\n        \"\"\"Properly register a hook.\"\"\"\n\n        if isinstance(hook, list):\n            for h in hook:\n                self.hooks[event].append(h)\n        else:\n            self.hooks[event].append(hook)",
+       "old": "    def register_hook(self, event, hook):\n        \"\"\"Properly register a hook.\"\"\"\n\n        self.hooks[event].append(hook)"
+      },
+      "result": "Done: rewrote requests/models.py:Request.register_hook. The function now reads:\n    def register_hook(self, event, hook):\n        \"\"\"Properly register a hook.\"\"\"\n\n        if isinstance(hook, list):\n            for h in hook:\n                self.hooks[event].append(h)\n        else:\n            self.hooks[event].append(hook)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 14,
+    "content": "",
+    "prompt_tokens": 7360,
+    "output_tokens": 16,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Multiple hook functions should be callable when passed as a list in the hooks dictionary to Request constructor. Each hook in the list should be executed in order when its corresponding event is dispatched.\nMultiple hook functions should be callable when passed as a list in the hooks dictionary to t\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 15,
+    "content": "",
+    "prompt_tokens": 7522,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/requests/models.py b/requests/models.py\n--- a/requests/models.py\n+++ b/requests/models.py\n@@ -149,7 +149,11 @@\n         hooks = hooks or {}\n \n         for (k, v) in list(hooks.items()):\n-            self.register_hook(event=k, hook=v)\n+            if isinstance(v, list):\n+                for hook in v:\n+                    self.register_hook(event=k, hook=hook)\n+            else:\n+                self.register_hook(event=k, hook=v)\n \n         #: Session.\n         self.session = session\n@@ -463,7 +467,11 @@\n     def register_hook(self, event, hook):\n         \"\"\"Properly register a hook.\"\"\"\n \n-        self.hooks[event].append(hook)\n+        if isinstance(hook, list):\n+            for h in hook:\n+                self.hooks[event].append(h)\n+        else:\n+            self.hooks[event].append(hook)\n \n     def deregister_hook(self, event, hook):\n         \"\"\"Deregister a previously registered hook.\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 14,
+   "diff": "diff --git a/requests/models.py b/requests/models.py\n--- a/requests/models.py\n+++ b/requests/models.py\n@@ -149,7 +149,11 @@\n         hooks = hooks or {}\n \n         for (k, v) in list(hooks.items()):\n-            self.register_hook(event=k, hook=v)\n+            if isinstance(v, list):\n+                for hook in v:\n+                    self.register_hook(event=k, hook=hook)\n+            else:\n+                self.register_hook(event=k, hook=v)\n \n         #: Session.\n         self.session = session\n@@ -463,7 +467,11 @@\n     def register_hook(self, event, hook):\n         \"\"\"Properly register a hook.\"\"\"\n \n-        self.hooks[event].append(hook)\n+        if isinstance(hook, list):\n+            for h in hook:\n+                self.hooks[event].append(h)\n+        else:\n+            self.hooks[event].append(hook)\n \n     def deregister_hook(self, event, hook):\n         \"\"\"Deregister a previously registered hook.\n",
+   "edits": [
+    "replaced 2 lines at requests/models.py:151",
+    "rewrote requests/models.py:Request.register_hook"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 17,
+  "prompt_tokens": 97319,
+  "output_tokens": 1438,
+  "seconds": 26.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 27.2
+}

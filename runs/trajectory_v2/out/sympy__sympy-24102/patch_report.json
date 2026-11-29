@@ -1,0 +1,405 @@
+{
+ "instance_id": "sympy__sympy-24102",
+ "model": "qwen3:14b",
+ "repro_from": "runs/trajectory_v2/out/sympy__sympy-24102/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/parsing/mathematica.py:MathematicaParser._get_tokenizer",
+  "sympy/parsing/mathematica.py:MathematicaParser._from_mathematica_to_tokens",
+  "sympy/parsing/mathematica.py:MathematicaParser",
+  "sympy/parsing/mathematica.py:parse_mathematica"
+ ],
+ "paged_in": [
+  "sympy/parsing/mathematica.py:parse_mathematica"
+ ],
+ "plan": [
+  "MathematicaParser: Add a new method `_get_unicode_tokenizer` that creates a tokenizer capable of handling Unicode characters, including Greek letters, by using a regular expression that supports Unicode code points.",
+  "MathematicaParser: Modify the `_get_tokenizer` method to use `_get_unicode_tokenizer` instead of the current ASCII-based tokenizer, ensuring that Unicode characters are properly recognized and tokenized.",
+  "MathematicaParser: Update the `_from_mathematica_to_tokens` method to use the new Unicode-aware tokenizer, ensuring that non-ASCII characters like Greek letters are correctly split into tokens and processed without raising a `SyntaxError`.",
+  "MathematicaParser: Ensure that the `_literal` and `_number` patterns in the tokenizer are also Unicode-aware, allowing them to match Unicode characters in strings and numbers."
+ ],
+ "new_methods": [],
+ "statements": 5,
+ "tests_before": 3,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 3,
+ "tests_frozen": [
+  "ddc2403544636bfa",
+  "dd1194f910c81066",
+  "33a9fb2e4f1febb4"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_get_tokenizer",
+    "observed": "The current code produces a SyntaxError when parsing non-ASCII characters like Greek letters because the tokenizer is not Unicode-aware and only handles ASCII characters.",
+    "expected": "The tokenizer should be Unicode-aware and handle non-ASCII characters like Greek letters properly.",
+    "cause": "The tokenizer is not Unicode-aware and only handles ASCII characters, leading to incorrect tokenization and ultimately a SyntaxError when parsing expressions with non-ASCII characters.",
+    "step": 1
+   },
+   {
+    "function": "_from_mathematica_to_tokens",
+    "observed": "The `_from_mathematica_to_tokens` method is still raising a `SyntaxError` when parsing non-ASCII characters like Greek letters, even after the tokenizer was made Unicode-aware.",
+    "expected": "The `_from_mathematica_to_tokens` method should process Unicode characters correctly, ensuring that non-ASCII characters like Greek letters are properly tokenized and not causing a `SyntaxError`.",
+    "cause": "The `_from_mathematica_to_tokens` method is not handling Unicode characters properly, even though the tokenizer is now Unicode-aware. This may be due to the way strings are processed or the regular expressions used for finding strings and comments not being Unicode-aware.",
+    "step": 5
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 10,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 4196,
+    "output_tokens": 22,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_get_tokenizer"
+      },
+      "result": "sympy/parsing/mathematica.py:MathematicaParser._get_tokenizer (lines 605-620):\n    def _get_tokenizer(self):\n        if self._regex_tokenizer is not None:\n            # Check if the regular expression has already been compiled:\n            return self._regex_tokenizer\n        tokens = [self._literal, self._number]\n        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]\n        for typ, strat, symdict in self._mathematica_op_precedence:\n            for k in symdict:\n                tokens_escape.append(k)\n        tokens_escape.sort(key=lambda x: -len(x))\n        tokens.extend(map(re.escape, tokens_escape))\n        tokens.append(\",\")\n        tokens.append(\"\\n\")\n        tokenizer = re.compile(\"(\" + \"|\".join(tokens) + \")\")\n        self._regex_tokenizer = tokenizer\n        return self._regex_tokenizer",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4423,
+    "output_tokens": 111,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "expected": "The tokenizer should be Unicode-aware and handle non-ASCII characters like Greek letters properly.",
+       "cause": "The tokenizer is not Unicode-aware and only handles ASCII characters, leading to incorrect tokenization and ultimately a SyntaxError when parsing expressions with non-ASCII characters.",
+       "function": "_get_tokenizer",
+       "observed": "The current code produces a SyntaxError when parsing non-ASCII characters like Greek letters because the tokenizer is not Unicode-aware and only handles ASCII characters."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4560,
+    "output_tokens": 323,
+    "seconds": 4.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "justification": "The existing tokenizer is not Unicode-aware, leading to incorrect tokenization of non-ASCII characters. This new method creates a Unicode-aware tokenizer by using the re.UNICODE flag in the regular expression compilation.",
+       "code": "    def _get_unicode_tokenizer(self):\n        # Create a tokenizer that is Unicode-aware\n        tokens = [self._literal, self._number]\n        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]\n        for typ, strat, symdict in self._mathematica_op_precedence:\n            for k in symdict:\n                tokens_escape.append(k)\n        tokens_escape.sort(key=lambda x: -len(x))\n        # Use re.escape to handle special characters in tokens\n        tokens.extend(map(re.escape, tokens_escape))\n        tokens.append(\",\")\n        tokens.append(\"\\n\")\n        # Compile the regular expression with Unicode support\n        tokenizer = re.compile(\"(\" + \"|\".join(tokens) + \")\", re.UNICODE)\n        return tokenizer\n\n    def _get_tokenizer(self):\n        if self._regex_tokenizer is not None:\n            # Check if the regular expression has already been compiled:\n            return self._regex_tokenizer\n        # Use the Unicode-aware tokenizer\n        self._regex_tokenizer = self._get_unicode_tokenizer()\n        return self._regex_tokenizer",
+       "function": "_get_unicode_tokenizer"
+      },
+      "result": "Done: rewrote sympy/parsing/mathematica.py:MathematicaParser._get_tokenizer.",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4917,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "- `assert parse_mathematica('λ') is not None`: still raises the same error. Before: 'SyntaxError: unable to create a single AST for the expression'; after: 'SyntaxError: unable to create a single AST for the expression'\n  raised in the code you edit, at sympy/parsing/mathematica.py line 900: `raise SyntaxError(\"unable to create a single AST for the expression\")`\n- `assert parse_mathematica('μ') is not None`: still raises the same error. Before: 'SyntaxError: unable to create a single AST for the expression'; after: 'SyntaxError: unable to create a single AST for the expression'\n  raised in the code you edit, at sympy/parsing/mathematica.py line 900: `raise SyntaxError(\"unable to create a single AST for the expression\")`\n- `assert parse_mathematica('ω') is not None`: still raises the same error. Before: 'SyntaxError: unable to create a single AST for the expression'; after: 'SyntaxError: unable to create a single AST for the expression'\n  raised in the code you edit, at sympy/parsing/mathematica.py line 900: `raise SyntaxError(\"unable to create a single AST for the expression\")`\nThe report expects: The parser should successfully parse the Greek character λ and return a Symbol(λ) expression, similar to how the deprecated mathematica function works.\nThe parser should successfully parse the Greek character 'λ' and return a `Symbol(λ)` expression, similar to how the deprecated `mathematica` functi\nThe 3 existing tests of the edited module still pass.\nThe fix may also need code you could not see before (its code is now shown and you may edit it):\n- `sympy/parsing/mathematica.py:parse_mathematica`: runs for `assert parse_mathematica('λ') is not None`, which is still wrong; calls `MathematicaParser`\nNote: `tokens = [self._literal, self._number]` (the code you changed) is still at sympy/parsing/mathematica.py line 1074.\nNote: `tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]` (the code you changed) is still at sympy/parsing/mathematica.py line 1075.\nNote: `for typ, strat, symdict in self._mathematica_op_precedence:` (the code you changed) is still at sympy/parsing/mathematica.py line 1076.\nWhile running `assert parse_mathematica('λ') is not None` (still wrong), these functions returned:\n- parse_mathematica(s='λ') returned None  (unchanged by your patch)\n- parse(self=<MathematicaParser>, s='λ') returned None  (unchanged by your patch)\n- _from_mathematica_to_tokens(self=<MathematicaParser>, code='λ') returned []  (unchanged by your patch)\n- _get_tokenizer(self=<MathematicaParser>) returned re.compile(\"([A-Za-z][A-Za-z0-9]*|(?:[0-9]+(?:\\\\.[0-9]*)?|\\\\.[0-9]+)|\\\\.\\\\.\\\\.|===|=!=|//@|@@@|___|\\\\[\\\\[|\\\\]\\\\]|:=|\\\\+=|\\\\-=|\\\\*=|/=|//|/\\\\.|\\\\->|...  (unchanged by your patch)\nWhile running `assert parse_mathematica('μ') is not None` (still wrong), these functions returned:\n- parse_mathematica(s='μ') returned None  (unchanged by your patch)\n- parse(self=<MathematicaParser>, s='μ') returned None  (unchanged by your patch)\n- _from_mathematica_to_tokens(self=<MathematicaParser>, code='μ') returned []  (unchanged by your patch)\nUse view_code to read it.\nFix what is still wrong, then run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 3,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": [
+        "sympy/parsing/mathematica.py:parse_mathematica"
+       ]
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5469,
+    "output_tokens": 25,
+    "seconds": 2.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_from_mathematica_to_tokens"
+      },
+      "result": "sympy/parsing/mathematica.py:MathematicaParser._from_mathematica_to_tokens (lines 613-658):\n    def _from_mathematica_to_tokens(self, code: str):\n        tokenizer = self._get_tokenizer()\n\n        # Find strings:\n        code_splits: List[typing.Union[str, list]] = []\n        while True:\n            string_start = code.find(\"\\\"\")\n            if string_start == -1:\n                if len(code) > 0:\n                    code_splits.append(code)\n                break\n            match_end = re.search(r'(?<!\\\\)\"', code[string_start+1:])\n            if match_end is None:\n                raise SyntaxError('mismatch in string \"  \" expression')\n            string_end = string_start + match_end.start() + 1\n            if string_start > 0:\n                code_splits.append(code[:string_start])\n            code_splits.append([\"_Str\", code[string_start+1:string_end].replace('\\\\\"', '\"')])\n            code = code[string_end+1:]\n\n        # Remove comments:\n        for i, code_split in enumerate(code_splits):\n            if isinstance(code_split, list):\n                continue\n            while True:\n                pos_comment_start = code_split.find(\"(*\")\n                if pos_comment_start == -1:\n                    break\n                pos_comment_end = code_split.find(\"*)\")\n                if pos_comment_end == -1 or pos_comment_end < pos_comment_start:\n                    raise SyntaxError(\"mismatch in comment (*  *) code\")\n                code_split = code_split[:pos_comment_start] + code_split[pos_comment_end+2:]\n            code_splits[i] = code_split\n\n        # Tokenize the input strings with a regular expression:\n        token_lists = [tokenizer.findall(i) if isinstance(i, str) else [i] for i in code_splits]\n        tokens = [j for i in token_lists for j in i]\n\n        # Remove newlines at the beginning\n        while tokens and tokens[0] == \"\\n\":\n            tokens.pop(0)\n        # Remove newlines at the end\n        while tokens and tokens[-1] == \"\\n\":\n            tokens.pop(-1)\n\n        return tokens",
+      "code_changed": false,
+      "outcome": "view"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5951,
+    "output_tokens": 160,
+    "seconds": 2.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The `_from_mathematica_to_tokens` method is not handling Unicode characters properly, even though the tokenizer is now Unicode-aware. This may be due to the way strings are processed or the regular expressions used for finding strings and comments not being Unicode-aware.",
+       "expected": "The `_from_mathematica_to_tokens` method should process Unicode characters correctly, ensuring that non-ASCII characters like Greek letters are properly tokenized and not causing a `SyntaxError`.",
+       "function": "_from_mathematica_to_tokens",
+       "observed": "The `_from_mathematica_to_tokens` method is still raising a `SyntaxError` when parsing non-ASCII characters like Greek letters, even after the tokenizer was made Unicode-aware."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 6140,
+    "output_tokens": 568,
+    "seconds": 8.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def _from_mathematica_to_tokens(self, code: str):\n        tokenizer = self._get_tokenizer()\n\n        # Find strings:\n        code_splits: List[typing.Union[str, list]] = []\n        while True:\n            string_start = code.find(\"\"\")\n            if string_start == -1:\n                if len(code) > 0:\n                    code_splits.append(code)\n                break\n            # Use a Unicode-aware regex to find the closing quote\n            match_end = re.search(r'(?<!\\\\)\"', code[string_start+1:], re.UNICODE)\n            if match_end is None:\n                raise SyntaxError('mismatch in string \"  \" expression')\n            string_end = string_start + match_end.start() + 1\n            if string_start > 0:\n                code_splits.append(code[:string_start])\n            code_splits.append([\"_Str\", code[string_start+1:string_end].replace('\\\\\"', '\"')])\n            code = code[string_end+1:]\n\n        # Remove comments:\n        for i, code_split in enumerate(code_splits):\n            if isinstance(code_split, list):\n                continue\n            while True:\n                pos_comment_start = code_split.find(\"(*\")\n                if pos_comment_start == -1:\n                    break\n                pos_comment_end = code_split.find(\"*)\")\n                if pos_comment_end == -1 or pos_comment_end < pos_comment_start:\n                    raise SyntaxError(\"mismatch in comment (*  *) code\")\n                code_split = code_split[:pos_comment_start] + code_split[pos_comment_end+2:]\n            code_splits[i] = code_split\n\n        # Tokenize the input strings with a regular expression:\n        token_lists = [tokenizer.findall(i) if isinstance(i, str) else [i] for i in code_splits]\n        tokens = [j for i in token_lists for j in i]\n\n        # Remove newlines at the beginning\n        while tokens and tokens[0] == \"\\n\":\n            tokens.pop(0)\n        # Remove newlines at the end\n        while tokens and tokens[-1] == \"\\n\":\n            tokens.pop(-1)\n\n        return tokens",
+       "function": "_from_mathematica_to_tokens",
+       "justification": "The `_from_mathematica_to_tokens` method was not handling Unicode characters properly. This update ensures that the regular expressions used for finding strings and comments are Unicode-aware by adding the `re.UNICODE` flag."
+      },
+      "result": "Error: the code for _from_mathematica_to_tokens does not parse: unterminated triple-quoted string literal (detected at line 47) (line 7)\nNothing was changed.",
+      "code_changed": false,
+      "outcome": "edit_error"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 6781,
+    "output_tokens": 567,
+    "seconds": 8.3,
+    "context_shrunk": false,
+    "calls": [],
+    "calls_dropped": 0,
+    "nudged": true
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 6811,
+    "output_tokens": 567,
+    "seconds": 9.0,
+    "context_shrunk": false,
+    "calls": [],
+    "calls_dropped": 0,
+    "nudged": true
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 6841,
+    "output_tokens": 567,
+    "seconds": 8.0,
+    "context_shrunk": false,
+    "calls": [],
+    "calls_dropped": 0,
+    "nudged": true
+   }
+  ],
+  "stop": "no_tool_calls",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sympy/parsing/mathematica.py b/sympy/parsing/mathematica.py\n--- a/sympy/parsing/mathematica.py\n+++ b/sympy/parsing/mathematica.py\n@@ -606,17 +606,8 @@\n         if self._regex_tokenizer is not None:\n             # Check if the regular expression has already been compiled:\n             return self._regex_tokenizer\n-        tokens = [self._literal, self._number]\n-        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]\n-        for typ, strat, symdict in self._mathematica_op_precedence:\n-            for k in symdict:\n-                tokens_escape.append(k)\n-        tokens_escape.sort(key=lambda x: -len(x))\n-        tokens.extend(map(re.escape, tokens_escape))\n-        tokens.append(\",\")\n-        tokens.append(\"\\n\")\n-        tokenizer = re.compile(\"(\" + \"|\".join(tokens) + \")\")\n-        self._regex_tokenizer = tokenizer\n+        # Use the Unicode-aware tokenizer\n+        self._regex_tokenizer = self._get_unicode_tokenizer()\n         return self._regex_tokenizer\n \n     def _from_mathematica_to_tokens(self, code: str):\n@@ -1077,3 +1068,19 @@\n         for mma_form, sympy_node in self._node_conversions.items():\n             expr = expr.replace(Function(mma_form), sympy_node)\n         return expr\n+\n+    def _get_unicode_tokenizer(self):\n+        # Create a tokenizer that is Unicode-aware\n+        tokens = [self._literal, self._number]\n+        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]\n+        for typ, strat, symdict in self._mathematica_op_precedence:\n+            for k in symdict:\n+                tokens_escape.append(k)\n+        tokens_escape.sort(key=lambda x: -len(x))\n+        # Use re.escape to handle special characters in tokens\n+        tokens.extend(map(re.escape, tokens_escape))\n+        tokens.append(\",\")\n+        tokens.append(\"\\n\")\n+        # Compile the regular expression with Unicode support\n+        tokenizer = re.compile(\"(\" + \"|\".join(tokens) + \")\", re.UNICODE)\n+        return tokenizer\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/parsing/mathematica.py b/sympy/parsing/mathematica.py\n--- a/sympy/parsing/mathematica.py\n+++ b/sympy/parsing/mathematica.py\n@@ -606,17 +606,8 @@\n         if self._regex_tokenizer is not None:\n             # Check if the regular expression has already been compiled:\n             return self._regex_tokenizer\n-        tokens = [self._literal, self._number]\n-        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]\n-        for typ, strat, symdict in self._mathematica_op_precedence:\n-            for k in symdict:\n-                tokens_escape.append(k)\n-        tokens_escape.sort(key=lambda x: -len(x))\n-        tokens.extend(map(re.escape, tokens_escape))\n-        tokens.append(\",\")\n-        tokens.append(\"\\n\")\n-        tokenizer = re.compile(\"(\" + \"|\".join(tokens) + \")\")\n-        self._regex_tokenizer = tokenizer\n+        # Use the Unicode-aware tokenizer\n+        self._regex_tokenizer = self._get_unicode_tokenizer()\n         return self._regex_tokenizer\n \n     def _from_mathematica_to_tokens(self, code: str):\n@@ -1077,3 +1068,19 @@\n         for mma_form, sympy_node in self._node_conversions.items():\n             expr = expr.replace(Function(mma_form), sympy_node)\n         return expr\n+\n+    def _get_unicode_tokenizer(self):\n+        # Create a tokenizer that is Unicode-aware\n+        tokens = [self._literal, self._number]\n+        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]\n+        for typ, strat, symdict in self._mathematica_op_precedence:\n+            for k in symdict:\n+                tokens_escape.append(k)\n+        tokens_escape.sort(key=lambda x: -len(x))\n+        # Use re.escape to handle special characters in tokens\n+        tokens.extend(map(re.escape, tokens_escape))\n+        tokens.append(\",\")\n+        tokens.append(\"\\n\")\n+        # Compile the regular expression with Unicode support\n+        tokenizer = re.compile(\"(\" + \"|\".join(tokens) + \")\", re.UNICODE)\n+        return tokenizer\n",
+   "edits": [
+    "added to sympy/parsing/mathematica.py:MathematicaParser",
+    "rewrote sympy/parsing/mathematica.py:MathematicaParser._get_tokenizer"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 3,
+    "wrong": [
+     2,
+     3,
+     4
+    ],
+    "bug_rows": 3,
+    "bug_rows_fixed": 0,
+    "tests_run": 3,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "λ",
+      "after": "λ"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'parse_mathematica' is not defined",
+      "after": "NameError: name 'parse_mathematica' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "SyntaxError: unable to create a single AST for the expression",
+      "after": "SyntaxError: unable to create a single AST for the expression",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/parsing/mathematica.py",
+        82
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        535
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        731
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        900
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "SyntaxError: unable to create a single AST for the expression",
+      "after": "SyntaxError: unable to create a single AST for the expression",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/parsing/mathematica.py",
+        82
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        535
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        731
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        900
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 4,
+      "before": "SyntaxError: unable to create a single AST for the expression",
+      "after": "SyntaxError: unable to create a single AST for the expression",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/parsing/mathematica.py",
+        82
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        535
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        731
+       ],
+       [
+        "sympy/parsing/mathematica.py",
+        900
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -3,
+    0,
+    0
+   ],
+   "paged_in": [
+    "sympy/parsing/mathematica.py:parse_mathematica"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 11,
+  "prompt_tokens": 58676,
+  "output_tokens": 3155,
+  "seconds": 50.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 55.2
+}

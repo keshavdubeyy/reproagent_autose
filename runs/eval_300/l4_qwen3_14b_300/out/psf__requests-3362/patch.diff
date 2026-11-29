@@ -1,0 +1,21 @@
+diff --git a/requests/utils.py b/requests/utils.py
+--- a/requests/utils.py
++++ b/requests/utils.py
+@@ -360,9 +360,14 @@
+     """Stream decodes a iterator."""
+ 
+     if r.encoding is None:
+-        for item in iterator:
+-            yield item
+-        return
++        encoding = r.apparent_encoding
++        if encoding is None:
++            return
++        decoder = codecs.getincrementaldecoder(encoding)(errors='replace')
++        for chunk in iterator:
++            rv = decoder.decode(chunk)
++            if rv:
++                yield rv
+ 
+     decoder = codecs.getincrementaldecoder(r.encoding)(errors='replace')
+     for chunk in iterator:

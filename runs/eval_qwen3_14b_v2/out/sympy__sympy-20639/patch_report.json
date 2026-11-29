@@ -1,0 +1,177 @@
+{
+ "instance_id": "sympy__sympy-20639",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-20639/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/printing/pretty/pretty.py:PrettyPrinter._print_Pow",
+  "sympy/printing/pretty/pretty.py:PrettyPrinter._print_nth_root",
+  "sympy/printing/pretty/pretty.py:PrettyPrinter",
+  "sympy/printing/pretty/pretty.py:pretty",
+  "sympy/simplify/radsimp.py:fraction"
+ ],
+ "paged_in": [
+  "sympy/printing/pretty/pretty.py:pretty",
+  "sympy/simplify/radsimp.py:fraction"
+ ],
+ "plan": [
+  "PrettyPrinter: In the `_print_Pow` method, modify the condition that checks whether to use `_print_nth_root` to ensure that it only applies when the exponent is a rational number with a numerator of 1 and a denominator that is an integer. This will prevent incorrect rendering of expressions like `pi**(1/E)` as root symbols.",
+  "PrettyPrinter: Update the condition in `_print_Pow` to check if `e` is a rational number with a numerator of 1 and a denominator that is an integer before calling `_print_nth_root`. This ensures that only valid nth root expressions are rendered as such, and expressions like `pi**(1/E)` are rendered as power expressions instead.",
+  "PrettyPrinter: In `_print_nth_root`, ensure that the exponent is checked to be a rational number with a numerator of 1 and a denominator that is an integer before attempting to render it as a root symbol. This prevents incorrect rendering of non-integer exponents as root symbols."
+ ],
+ "new_methods": [],
+ "statements": 4,
+ "tests_before": 141,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 2,
+ "tests_frozen": [
+  "e7607c937ab732d5",
+  "bec25a73bf89fa15"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_print_Pow",
+    "observed": "The current code incorrectly uses `_print_nth_root` for non-integer exponents like `1/E`, leading to the expression being rendered as a root symbol instead of a power expression.",
+    "expected": "The code should only use `_print_nth_root` when the exponent is a rational number with a numerator of 1 and a denominator that is an integer.",
+    "cause": "The condition `n is S.One and d.is_Atom and not e.is_Integer and self._settings['root_notation']` incorrectly triggers `_print_nth_root` for non-integer exponents like `1/E`.",
+    "step": 1
+   },
+   {
+    "function": "_print_nth_root",
+    "observed": "The `_print_nth_root` method is being called for non-integer exponents like `1/E`, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "expected": "The `_print_nth_root` method should only be called when the exponent is a rational number with a numerator of 1 and a denominator that is an integer.",
+    "cause": "The `_print_nth_root` method is being called for exponents that are not rational numbers with a numerator of 1 and a denominator that is an integer, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "step": 5
+   },
+   {
+    "function": "_print_nth_root",
+    "observed": "The `_print_nth_root` method is being called for non-integer exponents like `1/E`, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "expected": "The `_print_nth_root` method should only be called when the exponent is a rational number with a numerator of 1 and a denominator that is an integer.",
+    "cause": "The `_print_nth_root` method is still being called for exponents that are not rational numbers with a numerator of 1 and a denominator that is an integer, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "step": 8
+   },
+   {
+    "function": "_print_nth_root",
+    "observed": "The `_print_nth_root` method is being called for non-integer exponents like `1/E`, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "expected": "The `_print_nth_root` method should only be called when the exponent is a rational number with a numerator of 1 and a denominator that is an integer.",
+    "cause": "The `_print_nth_root` method is still being called for exponents that are not rational numbers with a numerator of 1 and a denominator that is an integer, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "step": 11
+   },
+   {
+    "function": "_print_nth_root",
+    "observed": "The `_print_nth_root` method is being called for non-integer exponents like `1/E`, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "expected": "The `_print_nth_root` method should only be called when the exponent is a rational number with a numerator of 1 and a denominator that is an integer.",
+    "cause": "The `_print_nth_root` method is still being called for exponents that are not rational numbers with a numerator of 1 and a denominator that is an integer, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "step": 14
+   },
+   {
+    "function": "_print_nth_root",
+    "observed": "The `_print_nth_root` method is being called for non-integer exponents like `1/E`, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "expected": "The `_print_nth_root` method should only be called when the exponent is a rational number with a numerator of 1 and a denominator that is an integer.",
+    "cause": "The `_print_nth_root` method is still being called for exponents that are not rational numbers with a numerator of 1 and a denominator that is an integer, leading to incorrect rendering of expressions like `pi**(1/E)` as root symbols instead of power expressions.",
+    "step": 17
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py\n--- a/sympy/printing/pretty/pretty.py\n+++ b/sympy/printing/pretty/pretty.py\n@@ -1954,7 +1954,7 @@\n             if e is S.NegativeOne:\n                 return prettyForm(\"1\")/self._print(b)\n             n, d = fraction(e)\n-            if n is S.One and d.is_Atom and not e.is_Integer and self._settings['root_notation']:\n+            if n is S.One and d.is_Integer and not e.is_Integer and self._settings['root_notation']:\n                 return self._print_nth_root(b, e)\n             if e.is_Rational and e < 0:\n                 return prettyForm(\"1\")/self._print(Pow(b, -e, evaluate=False))\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/printing/pretty/pretty.py b/sympy/printing/pretty/pretty.py\n--- a/sympy/printing/pretty/pretty.py\n+++ b/sympy/printing/pretty/pretty.py\n@@ -1954,7 +1954,7 @@\n             if e is S.NegativeOne:\n                 return prettyForm(\"1\")/self._print(b)\n             n, d = fraction(e)\n-            if n is S.One and d.is_Atom and not e.is_Integer and self._settings['root_notation']:\n+            if n is S.One and d.is_Integer and not e.is_Integer and self._settings['root_notation']:\n                 return self._print_nth_root(b, e)\n             if e.is_Rational and e < 0:\n                 return prettyForm(\"1\")/self._print(Pow(b, -e, evaluate=False))\n",
+   "edits": [
+    "replaced 2 lines at sympy/printing/pretty/pretty.py:1957"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 2,
+    "wrong": [
+     2,
+     3
+    ],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 141,
+    "regressions": [
+     "sympy/printing/pretty/tests/test_pretty.py::test_issue_6285",
+     "sympy/printing/pretty/tests/test_pretty.py::test_pretty_sqrt"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/printing/pretty/tests/test_pretty.py::test_issue_6285": "fail: AssertionError: ",
+     "sympy/printing/pretty/tests/test_pretty.py::test_pretty_sqrt": "fail: AssertionError: "
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "pi**exp(-1)",
+      "after": "pi**exp(-1)"
+     },
+     {
+      "i": 1,
+      "before": "\\pi^{e^{-1}}",
+      "after": "\\pi^{e^{-1}}"
+     },
+     {
+      "i": 2,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -2,
+    0,
+    0,
+    -2,
+    0,
+    0
+   ],
+   "paged_in": [
+    "sympy/printing/pretty/pretty.py:pretty",
+    "sympy/simplify/radsimp.py:fraction"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 137408,
+  "output_tokens": 3599,
+  "seconds": 66.5,
+  "overflow_risk": 2,
+  "shrunk": 2,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 74.3
+}

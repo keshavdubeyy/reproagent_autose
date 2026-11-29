@@ -1,0 +1,218 @@
+{
+ "instance_id": "sympy__sympy-18835",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-18835/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/utilities/iterables.py:uniq"
+ ],
+ "paged_in": [],
+ "plan": [
+  "uniq: Record the initial length of the input list `seq` at the start of the function.",
+  "uniq: At the beginning of the loop over `seq`, check if the current length of `seq` is different from the initial length. If so, raise a `RuntimeError` with a message similar to Python's built-in behavior for modifying a list during iteration."
+ ],
+ "new_methods": [],
+ "statements": 9,
+ "tests_before": 43,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 4,
+ "tests_frozen": [
+  "25d3d7bd3dccdf42",
+  "96c94256c215bce5",
+  "eb0e69b10992aee0",
+  "3e40bc820cd02eb1"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "uniq",
+    "observed": "The function iterates over the original list length while elements are removed, skipping elements and producing incomplete results without any error. Only some unique characters are returned when all unique characters should be returned.",
+    "expected": "When the input list's size changes during iteration, `uniq` should raise a RuntimeError similar to Python's built-in dict and set iteration behavior, preventing silently incorrect output.",
+    "cause": "The `uniq` function does not record the initial size of the input list `seq` or check for changes in size during iteration, leading to silently incorrect output when the list is modified.",
+    "step": 1
+   },
+   {
+    "function": "uniq",
+    "observed": "The variable `s` is referenced before assignment in the `except` block, leading to `UnboundLocalError` in certain test cases.",
+    "expected": "The function should handle all control paths correctly, ensuring that the variable `s` is defined before it is used in the `except` block.",
+    "cause": "The `uniq` function's modification to check for changes in the length of the input list `seq` during iteration has introduced a new issue where the variable `s` is referenced before assignment in certain test cases. This is due to the `s` variable being used in the `except` block without being defined in all control paths.",
+    "step": 4
+   },
+   {
+    "function": "uniq",
+    "observed": "The variable `s` is referenced before assignment in the `except` block, leading to `UnboundLocalError` in certain test cases.",
+    "expected": "The function should ensure that the variable `s` is defined in all control paths, including the `except` block, to prevent `UnboundLocalError`.",
+    "cause": "The `uniq` function's `except` block uses the variable `s` without defining it in all control paths, leading to `UnboundLocalError` in certain test cases. This is because `s` is only defined in the `try` block and not in the `except` block.",
+    "step": 7
+   },
+   {
+    "function": "uniq",
+    "observed": "The variable `s` is referenced before assignment in the `except` block, leading to `UnboundLocalError` in certain test cases.",
+    "expected": "The function should ensure that the variable `s` is defined in all control paths, including the `except` block, to prevent `UnboundLocalError`.",
+    "cause": "The `uniq` function's `except` block uses the variable `s` without defining it in all control paths, leading to `UnboundLocalError` in certain test cases. This is because `s` is only defined in the `try` block and not in the `except` block.",
+    "step": 10
+   },
+   {
+    "function": "uniq",
+    "observed": "The variable `s` is referenced before assignment in the `except` block, leading to `UnboundLocalError` in certain test cases.",
+    "expected": "The function should ensure that the variable `s` is defined in all control paths, including the `except` block, to prevent `UnboundLocalError`.",
+    "cause": "The `uniq` function's `except` block uses the variable `s` without defining it in all control paths, leading to `UnboundLocalError` in certain test cases. This is because `s` is only defined in the `try` block and not in the `except` block.",
+    "step": 13
+   },
+   {
+    "function": "uniq",
+    "observed": "The variable `s` is referenced before assignment in the `except` block, leading to `UnboundLocalError` in certain test cases.",
+    "expected": "The function should ensure that the variable `s` is defined in all control paths, including the `except` block, to prevent `UnboundLocalError`.",
+    "cause": "The `uniq` function's `except` block uses the variable `s` without defining it in all control paths, leading to `UnboundLocalError` in certain test cases. This is because `s` is only defined in the `try` block and not in the `except` block.",
+    "step": 16
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py\n--- a/sympy/utilities/iterables.py\n+++ b/sympy/utilities/iterables.py\n@@ -2109,7 +2109,10 @@\n     try:\n         seen = set()\n         result = result or []\n+        initial_length = len(seq)\n         for i, s in enumerate(seq):\n+            if len(seq) != initial_length:\n+                raise RuntimeError(\"List changed size during iteration\")\n             if not (s in seen or seen.add(s)):\n                 yield s\n     except TypeError:\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py\n--- a/sympy/utilities/iterables.py\n+++ b/sympy/utilities/iterables.py\n@@ -2109,7 +2109,10 @@\n     try:\n         seen = set()\n         result = result or []\n+        initial_length = len(seq)\n         for i, s in enumerate(seq):\n+            if len(seq) != initial_length:\n+                raise RuntimeError(\"List changed size during iteration\")\n             if not (s in seen or seen.add(s)):\n                 yield s\n     except TypeError:\n",
+   "edits": [
+    "replaced 1 lines at sympy/utilities/iterables.py:2112"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 3,
+    "broke": 1,
+    "changed": 6,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [
+     2
+    ],
+    "bug_rows": 4,
+    "bug_rows_fixed": 3,
+    "tests_run": 43,
+    "regressions": [
+     "sympy/utilities/tests/test_iterables.py::test_bracelets",
+     "sympy/utilities/tests/test_iterables.py::test_necklaces",
+     "sympy/utilities/tests/test_iterables.py::test_uniq"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/utilities/tests/test_iterables.py::test_bracelets": "fail: UnboundLocalError: local variable 's' referenced before assignment",
+     "sympy/utilities/tests/test_iterables.py::test_necklaces": "fail: UnboundLocalError: local variable 's' referenced before assignment",
+     "sympy/utilities/tests/test_iterables.py::test_uniq": "fail: UnboundLocalError: local variable 's' referenced before assignment"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'multiset' is not defined",
+      "after": "NameError: name 'multiset' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": "RuntimeError: List changed size during iteration",
+      "frames": [
+       [
+        "sympy/utilities/iterables.py",
+        2115
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 4,
+      "before": "L",
+      "after": "T",
+      "changed": true
+     },
+     {
+      "i": 5,
+      "before": "AssertionError: ",
+      "after": "RuntimeError: List changed size during iteration",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/utilities/iterables.py",
+        2115
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 6,
+      "before": "AssertionError: No RuntimeError was raised",
+      "after": "T",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     },
+     {
+      "i": 7,
+      "before": "AssertionError: No RuntimeError was raised",
+      "after": "A",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     },
+     {
+      "i": 8,
+      "before": "AssertionError: No RuntimeError was raised",
+      "after": "A",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -3,
+    -1,
+    3,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 74587,
+  "output_tokens": 3054,
+  "seconds": 47.8,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 51.4
+}

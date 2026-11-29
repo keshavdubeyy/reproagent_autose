@@ -1,0 +1,20 @@
+diff --git a/django/db/migrations/serializer.py b/django/db/migrations/serializer.py
+--- a/django/db/migrations/serializer.py
++++ b/django/db/migrations/serializer.py
+@@ -125,10 +125,12 @@
+     def serialize(self):
+         enum_class = self.value.__class__
+         module = enum_class.__module__
+-        return (
+-            "%s.%s[%r]" % (module, enum_class.__qualname__, self.value.name),
+-            {"import %s" % module},
+-        )
++        if hasattr(self.value, "_decompose"):
++            names = self.value._decompose()
++            expression = " | ".join([f"{enum_class.__qualname__}[\'{name}\']" for name in names])
++            return (f"{module}.{expression}", {"import %s" % module})
++        else:
++            return ("%s.%s[%r]" % (module, enum_class.__qualname__, self.value.name), {"import %s" % module})
+ 
+ 
+ class FloatSerializer(BaseSimpleSerializer):

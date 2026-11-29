@@ -1,0 +1,24 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -123,6 +123,20 @@
+         seen = set()
+         expressions = self.collapse_group_by(expressions, having_group_by)
+ 
++        # Check if the query is a subquery and preserve the original GROUP BY clause
++        if self.query.is_subquery:
++            # Use the original GROUP BY clause without any modifications
++            original_group_by = self.query.original_group_by
++            if original_group_by:
++                # Convert the original GROUP BY clause to expressions
++                original_expressions = []
++                for expr in original_group_by:
++                    if not hasattr(expr, 'as_sql'):
++                        original_expressions.append(self.query.resolve_ref(expr))
++                    else:
++                        original_expressions.append(expr)
++                # Replace the current expressions with the original GROUP BY expressions
++                expressions = original_expressions
+         for expr in expressions:
+             sql, params = self.compile(expr)
+             params_hash = make_hashable(params)

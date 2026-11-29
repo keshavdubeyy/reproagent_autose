@@ -1,0 +1,234 @@
+{
+ "instance_id": "django__django-13590",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-13590/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/models/sql/query.py:Query.resolve_lookup_value",
+  "django/db/models/sql/query.py:Query"
+ ],
+ "paged_in": [],
+ "plan": [
+  "resolve_lookup_value: Modify the code path for tuples to expand the iterator into positional arguments when creating a new named tuple instance. Named tuples require explicit positional arguments, not iterators.",
+  "resolve_lookup_value: Replace the line `return type(value)(...)` with a check for named tuples, and if detected, use `*` to unpack the iterator into positional arguments for the constructor."
+ ],
+ "new_methods": [],
+ "statements": 4,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "resolve_lookup_value",
+    "observed": "The code creates a new instance of the tuple's type using an iterator, which fails for named tuples that require positional arguments.",
+    "expected": "The code should create a new instance of the tuple's type by unpacking the iterator into positional arguments.",
+    "cause": "The line `return type(value)(...)` creates a new instance using an iterator, which named tuples cannot handle. Named tuples require explicit positional arguments.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3173,
+    "output_tokens": 22,
+    "seconds": 1.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "resolve_lookup_value"
+      },
+      "result": "django/db/models/sql/query.py:Query.resolve_lookup_value (lines 1072-1084):\n    def resolve_lookup_value(self, value, can_reuse, allow_joins):\n        if hasattr(value, 'resolve_expression'):\n            value = value.resolve_expression(\n                self, reuse=can_reuse, allow_joins=allow_joins,\n            )\n        elif isinstance(value, (list, tuple)):\n            # The items of the iterable may be expressions and therefore need\n            # to be resolved independently.\n            return type(value)(\n                self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                for sub_value in value\n            )\n        return value",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3347,
+    "output_tokens": 109,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "resolve_lookup_value",
+       "observed": "The code creates a new instance of the tuple's type using an iterator, which fails for named tuples that require positional arguments.",
+       "expected": "The code should create a new instance of the tuple's type by unpacking the iterator into positional arguments.",
+       "cause": "The line `return type(value)(...)` creates a new instance using an iterator, which named tuples cannot handle. Named tuples require explicit positional arguments."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3482,
+    "output_tokens": 187,
+    "seconds": 2.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "            if isinstance(value, tuple) and hasattr(type(value), '_make'):\n                return type(value)._make(\n                    self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                    for sub_value in value\n                )\n            return type(value)(\n                self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                for sub_value in value\n            )",
+       "justification": "Named tuples have a `_make` class method that can create instances from iterables. Using this method allows the code to correctly construct named tuples from iterators, fixing the error.",
+       "function": "resolve_lookup_value",
+       "old": "            return type(value)(\n                self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                for sub_value in value\n            )"
+      },
+      "result": "Done: replaced 4 lines at django/db/models/sql/query.py:1080. The function now reads:\n    def resolve_lookup_value(self, value, can_reuse, allow_joins):\n        if hasattr(value, 'resolve_expression'):\n            value = value.resolve_expression(\n                self, reuse=can_reuse, allow_joins=allow_joins,\n            )\n        elif isinstance(value, (list, tuple)):\n            # The items of the iterable may be expressions and therefore need\n            # to be resolved independently.\n            if isinstance(value, tuple) and hasattr(type(value), '_make'):\n                return type(value)._make(\n                    self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                    for sub_value in value\n                )\n            return type(value)(\n                self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                for sub_value in value\n            )\n        return value",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3865,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Named tuples should work as arguments to __range queryset filters, with the tuple values being correctly resolved and reconstructed, similar to how regular tuples behave.\nNamed tuples should work as arguments to __range queryset filters, with the tuple values being correctly resolved and reconstruct\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4024,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -1077,6 +1077,11 @@\n         elif isinstance(value, (list, tuple)):\n             # The items of the iterable may be expressions and therefore need\n             # to be resolved independently.\n+            if isinstance(value, tuple) and hasattr(type(value), '_make'):\n+                return type(value)._make(\n+                    self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n+                    for sub_value in value\n+                )\n             return type(value)(\n                 self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                 for sub_value in value\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -1077,6 +1077,11 @@\n         elif isinstance(value, (list, tuple)):\n             # The items of the iterable may be expressions and therefore need\n             # to be resolved independently.\n+            if isinstance(value, tuple) and hasattr(type(value), '_make'):\n+                return type(value)._make(\n+                    self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n+                    for sub_value in value\n+                )\n             return type(value)(\n                 self.resolve_lookup_value(sub_value, can_reuse, allow_joins)\n                 for sub_value in value\n",
+   "edits": [
+    "replaced 4 lines at django/db/models/sql/query.py:1080"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'namedtuple' is not defined",
+      "after": "NameError: name 'namedtuple' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'Point' is not defined",
+      "after": "NameError: name 'Point' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'MyModel' is not defined",
+      "after": "NameError: name 'MyModel' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name '__new__' is not defined",
+      "after": "NameError: name '__new__' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 19626,
+  "output_tokens": 462,
+  "seconds": 12.5,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 16.0
+}

@@ -1,0 +1,37 @@
+diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py
+--- a/sympy/printing/latex.py
++++ b/sympy/printing/latex.py
+@@ -648,7 +648,7 @@
+             return self._print_Mul(expr)
+         else:
+             if expr.base.is_Function:
+-                return self._print(expr.base, exp=self._print(expr.exp))
++                return self._print(expr.base, exp=self._print(expr.exp)) if not isinstance(expr.base, SingularityFunction) else self._print_SingularityFunctionWithExp(expr, exp=self._print(expr.exp))
+             else:
+                 tex = r"%s^{%s}"
+                 return self._helper_print_standard_power(expr, tex)
+@@ -1969,10 +1969,7 @@
+         return tex
+ 
+     def _print_SingularityFunction(self, expr):
+-        shift = self._print(expr.args[0] - expr.args[1])
+-        power = self._print(expr.args[2])
+-        tex = r"{\left\langle %s \right\rangle}^{%s}" % (shift, power)
+-        return tex
++        return self._print_SingularityFunctionWithExp(expr, self._print(expr.args[2]))
+ 
+     def _print_Heaviside(self, expr, exp=None):
+         tex = r"\theta\left(%s\right)" % self._print(expr.args[0])
+@@ -2709,6 +2706,12 @@
+         s = super().emptyPrinter(expr)
+ 
+         return r"\mathtt{\text{%s}}" % latex_escape(s)
++
++    def _print_SingularityFunctionWithExp(self, expr, exp):
++        shift = self._print(expr.args[0] - expr.args[1])
++        power = self._print(expr.args[2])
++        tex = r"{\left\langle %s \right\rangle}^{%s}" % (shift, exp)
++        return tex
+ 
+ 
+ def translate(s):

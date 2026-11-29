@@ -1,0 +1,43 @@
+diff --git a/sympy/parsing/mathematica.py b/sympy/parsing/mathematica.py
+--- a/sympy/parsing/mathematica.py
++++ b/sympy/parsing/mathematica.py
+@@ -606,17 +606,8 @@
+         if self._regex_tokenizer is not None:
+             # Check if the regular expression has already been compiled:
+             return self._regex_tokenizer
+-        tokens = [self._literal, self._number]
+-        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]
+-        for typ, strat, symdict in self._mathematica_op_precedence:
+-            for k in symdict:
+-                tokens_escape.append(k)
+-        tokens_escape.sort(key=lambda x: -len(x))
+-        tokens.extend(map(re.escape, tokens_escape))
+-        tokens.append(",")
+-        tokens.append("\n")
+-        tokenizer = re.compile("(" + "|".join(tokens) + ")")
+-        self._regex_tokenizer = tokenizer
++        # Use the Unicode-aware tokenizer
++        self._regex_tokenizer = self._get_unicode_tokenizer()
+         return self._regex_tokenizer
+ 
+     def _from_mathematica_to_tokens(self, code: str):
+@@ -1077,3 +1068,19 @@
+         for mma_form, sympy_node in self._node_conversions.items():
+             expr = expr.replace(Function(mma_form), sympy_node)
+         return expr
++
++    def _get_unicode_tokenizer(self):
++        # Create a tokenizer that is Unicode-aware
++        tokens = [self._literal, self._number]
++        tokens_escape = self._enclosure_open[:] + self._enclosure_close[:]
++        for typ, strat, symdict in self._mathematica_op_precedence:
++            for k in symdict:
++                tokens_escape.append(k)
++        tokens_escape.sort(key=lambda x: -len(x))
++        # Use re.escape to handle special characters in tokens
++        tokens.extend(map(re.escape, tokens_escape))
++        tokens.append(",")
++        tokens.append("\n")
++        # Compile the regular expression with Unicode support
++        tokenizer = re.compile("(" + "|".join(tokens) + ")", re.UNICODE)
++        return tokenizer

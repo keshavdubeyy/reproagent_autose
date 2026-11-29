@@ -1,0 +1,28 @@
+diff --git a/sklearn/decomposition/kernel_pca.py b/sklearn/decomposition/kernel_pca.py
+--- a/sklearn/decomposition/kernel_pca.py
++++ b/sklearn/decomposition/kernel_pca.py
+@@ -210,6 +210,9 @@
+                                                 maxiter=self.max_iter,
+                                                 v0=v0)
+ 
++        # Enforce sign consistency on eigenvectors
++        self.alphas_ = self._enforce_sign_consistency(self.alphas_)
++
+         # sort eigenvectors in descending order
+         indices = self.lambdas_.argsort()[::-1]
+         self.lambdas_ = self.lambdas_[indices]
+@@ -321,3 +324,14 @@
+         K = self._get_kernel(X, self.X_transformed_fit_)
+ 
+         return np.dot(K, self.dual_coef_)
++
++    def _enforce_sign_consistency(self, eigenvectors):
++        """Enforce a consistent sign convention on eigenvectors."""
++        # Check the sign of the first non-zero element in each eigenvector
++        # and flip the sign of the entire eigenvector if it is negative.
++        for i in range(eigenvectors.shape[1]):
++            # Find the first non-zero element
++            first_non_zero = next((j for j in range(eigenvectors.shape[0]) if abs(eigenvectors[j, i]) > 1e-10), None)
++            if first_non_zero is not None and eigenvectors[first_non_zero, i] < 0:
++                eigenvectors[:, i] *= -1
++        return eigenvectors

@@ -1,0 +1,728 @@
+{
+ "instance_id": "sympy__sympy-17655",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-17655/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/geometry/point.py:Point.__mul__",
+  "sympy/geometry/point.py:Point.__add__",
+  "sympy/simplify/simplify.py:simplify",
+  "sympy/core/basic.py:Basic.xreplace",
+  "sympy/core/basic.py:Atom._eval_simplify"
+ ],
+ "paged_in": [
+  "sympy/simplify/simplify.py:simplify",
+  "sympy/core/basic.py:Basic.xreplace",
+  "sympy/core/basic.py:Atom._eval_simplify"
+ ],
+ "plan": [
+  "__mul__: Modify the `__mul__` method to return a `Point` object directly instead of a symbolic `Mul` expression when multiplying a `Point` by a scalar. This ensures that the result of the multiplication is a `Point` object, which can be properly handled by the `__add__` method.",
+  "__add__: Update the `__add__` method to handle cases where `other` is a symbolic expression (e.g., a `Mul` expression) by first converting it to a `Point` object. This avoids raising a `GeometryError` when attempting to add a symbolic expression to a `Point`."
+ ],
+ "new_methods": [],
+ "statements": 9,
+ "tests_before": 12,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 5,
+ "tests_frozen": [
+  "def42c573cecb127",
+  "6076e2713e447be4",
+  "b4660a0411e9cfdf",
+  "435234d18a3c073d"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "__mul__",
+    "observed": "The __mul__ method returns a symbolic Mul expression when multiplying a Point by a symbolic scalar (e.g., sympy.sympify(2.0)), rather than a Point object. This causes the __add__ method to fail when attempting to add the Mul expression to a Point, resulting in a GeometryError.",
+    "expected": "The __mul__ method should return a Point object directly instead of a symbolic Mul expression when multiplying a Point by a scalar. This ensures that the result of the multiplication is a Point object, which can be properly handled by the __add__ method.",
+    "cause": "The line 'return Point(coords, evaluate=False)' causes the issue because it returns a Point object with symbolic coordinates, which is not handled correctly by the __add__ method when the multiplication is performed with a symbolic scalar.",
+    "step": 1
+   },
+   {
+    "function": "__add__",
+    "observed": "The __add__ method assumes that 'other' is a Point object, not a symbolic expression. This assumption is violated when the multiplication results in a Mul expression instead of a Point, leading to a TypeError and subsequently a GeometryError.",
+    "expected": "The __add__ method should handle cases where 'other' is a symbolic expression by first converting it to a Point object. This avoids raising a GeometryError when attempting to add a symbolic expression to a Point.",
+    "cause": "The line 's, o = Point._normalize_dimension(self, Point(other, evaluate=False))' causes the issue because it attempts to create a Point object from 'other' which is a symbolic expression (e.g., a Mul expression) resulting in a TypeError. This leads to the GeometryError being raised in the __add__ method.",
+    "step": 5
+   },
+   {
+    "function": "_normalize_dimension",
+    "observed": "The `_normalize_dimension` method assumes that all elements in `points` have an `ambient_dimension` attribute. This assumption is violated when `other` is a symbolic expression, leading to an `AttributeError`.",
+    "expected": "The `_normalize_dimension` method should handle cases where elements in `points` are not `Point` objects by skipping them or treating them appropriately. This avoids raising an `AttributeError` when attempting to access `ambient_dimension` on non-Point objects.",
+    "cause": "The line `dim = max(i.ambient_dimension for i in points)` causes the issue because it assumes that all elements in `points` have an `ambient_dimension` attribute. However, when `other` is a symbolic expression (e.g., a `Mul` expression), it does not have this attribute, leading to an `AttributeError`.",
+    "step": 9
+   },
+   {
+    "function": "_normalize_dimension",
+    "observed": "The `_normalize_dimension` method assumes that all elements in `points` have an `ambient_dimension` attribute. This assumption is violated when `points` contains non-Point objects, leading to an `AttributeError`.",
+    "expected": "The `_normalize_dimension` method should handle cases where elements in `points` are not `Point` objects by skipping them or treating them appropriately. This avoids raising an `AttributeError` when attempting to access `ambient_dimension` on non-Point objects.",
+    "cause": "The line `if all(i.ambient_dimension == dim for i in points):` causes the issue because it assumes that all elements in `points` have an `ambient_dimension` attribute. However, when `points` contains non-Point objects (e.g., tuples, lists, or symbolic expressions like `Mul`), this assumption is violated, leading to an `AttributeError`.",
+    "step": 13
+   },
+   {
+    "function": "__add__",
+    "observed": "The `__add__` method assumes that `other` is a `Point` object, not a symbolic expression. This assumption is violated when the multiplication results in a `Mul` expression instead of a `Point`, leading to a `GeometryError`.",
+    "expected": "The `__add__` method should handle cases where `other` is a symbolic expression by first converting it to a `Point` object. This avoids raising a `GeometryError` when attempting to add a symbolic expression to a `Point`.",
+    "cause": "The line `s, o = Point._normalize_dimension(self, other)` causes the issue because it assumes that `other` is a `Point` object or a valid geometric entity that can be normalized. However, when `other` is a symbolic expression (e.g., a `Mul` expression), it is not handled correctly, leading to a `GeometryError` when attempting to add it to a `Point` object.",
+    "step": 17
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py\n--- a/sympy/geometry/point.py\n+++ b/sympy/geometry/point.py\n@@ -275,7 +275,7 @@\n         sympy.geometry.point.Point.scale\n         \"\"\"\n         factor = sympify(factor)\n-        coords = [simplify(x*factor) for x in self.args]\n+        coords = [x*factor for x in self.args]\n         return Point(coords, evaluate=False)\n \n     def __neg__(self):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py\n--- a/sympy/geometry/point.py\n+++ b/sympy/geometry/point.py\n@@ -275,7 +275,7 @@\n         sympy.geometry.point.Point.scale\n         \"\"\"\n         factor = sympify(factor)\n-        coords = [simplify(x*factor) for x in self.args]\n+        coords = [x*factor for x in self.args]\n         return Point(coords, evaluate=False)\n \n     def __neg__(self):\n",
+   "edits": [
+    "replaced 2 lines at sympy/geometry/point.py:278"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 5,
+    "wrong": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 12,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "Point2D(2.00000000000000, 2.00000000000000)",
+      "after": "Point2D(2.00000000000000, 2.00000000000000)"
+     },
+     {
+      "i": 4,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "GeometryError: Don't know how to add 1.5*Point2D(2, 3) and a Point object",
+      "after": "GeometryError: Don't know how to add 1.5*Point2D(2, 3) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 7,
+      "before": "GeometryError: Don't know how to add 3.0*Point2D(-1, -1) and a Point object",
+      "after": "GeometryError: Don't know how to add 3.0*Point2D(-1, -1) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 8,
+      "before": "GeometryError: Don't know how to add 0.5*Point2D(5, 5) and a Point object",
+      "after": "GeometryError: Don't know how to add 0.5*Point2D(5, 5) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -5,
+    0,
+    0
+   ],
+   "paged_in": [
+    "sympy/simplify/simplify.py:simplify"
+   ]
+  },
+  {
+   "n": 1,
+   "step": 7,
+   "diff": "diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py\n--- a/sympy/geometry/point.py\n+++ b/sympy/geometry/point.py\n@@ -214,7 +214,7 @@\n \n         \"\"\"\n         try:\n-            s, o = Point._normalize_dimension(self, Point(other, evaluate=False))\n+            s, o = Point._normalize_dimension(self, other)\n         except TypeError:\n             raise GeometryError(\"Don't know how to add {} and a Point object\".format(other))\n \n@@ -275,7 +275,7 @@\n         sympy.geometry.point.Point.scale\n         \"\"\"\n         factor = sympify(factor)\n-        coords = [simplify(x*factor) for x in self.args]\n+        coords = [x*factor for x in self.args]\n         return Point(coords, evaluate=False)\n \n     def __neg__(self):\n",
+   "edits": [
+    "replaced 2 lines at sympy/geometry/point.py:278",
+    "replaced 4 lines at sympy/geometry/point.py:216"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 5,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 12,
+    "regressions": [
+     "sympy/geometry/tests/test_point.py::test_arguments",
+     "sympy/geometry/tests/test_point.py::test_concyclic_doctest_bug",
+     "sympy/geometry/tests/test_point.py::test_issue_9214",
+     "sympy/geometry/tests/test_point.py::test_point",
+     "sympy/geometry/tests/test_point.py::test_point3D"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/geometry/tests/test_point.py::test_arguments": "fail: AttributeError: 'tuple' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_concyclic_doctest_bug": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_issue_9214": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_point": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_point3D": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "Point2D(2.00000000000000, 2.00000000000000)",
+      "after": "Point2D(2.00000000000000, 2.00000000000000)"
+     },
+     {
+      "i": 4,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 5,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 6,
+      "before": "GeometryError: Don't know how to add 1.5*Point2D(2, 3) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 7,
+      "before": "GeometryError: Don't know how to add 3.0*Point2D(-1, -1) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 8,
+      "before": "GeometryError: Don't know how to add 0.5*Point2D(5, 5) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ],
+       [
+        "sympy/geometry/point.py",
+        302
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -5,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 2,
+   "step": 11,
+   "diff": "diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py\n--- a/sympy/geometry/point.py\n+++ b/sympy/geometry/point.py\n@@ -214,7 +214,7 @@\n \n         \"\"\"\n         try:\n-            s, o = Point._normalize_dimension(self, Point(other, evaluate=False))\n+            s, o = Point._normalize_dimension(self, other)\n         except TypeError:\n             raise GeometryError(\"Don't know how to add {} and a Point object\".format(other))\n \n@@ -275,7 +275,7 @@\n         sympy.geometry.point.Point.scale\n         \"\"\"\n         factor = sympify(factor)\n-        coords = [simplify(x*factor) for x in self.args]\n+        coords = [x*factor for x in self.args]\n         return Point(coords, evaluate=False)\n \n     def __neg__(self):\n@@ -299,7 +299,7 @@\n         dim = kwargs.get('dim', dim)\n         # if no dim was given, use the highest dimensional point\n         if dim is None:\n-            dim = max(i.ambient_dimension for i in points)\n+            dim = max(i.ambient_dimension for i in points if hasattr(i, 'ambient_dimension'))\n         if all(i.ambient_dimension == dim for i in points):\n             return list(points)\n         kwargs['dim'] = dim\n",
+   "edits": [
+    "replaced 2 lines at sympy/geometry/point.py:278",
+    "replaced 4 lines at sympy/geometry/point.py:216",
+    "replaced 2 lines at sympy/geometry/point.py:301"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 5,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 12,
+    "regressions": [
+     "sympy/geometry/tests/test_point.py::test_arguments",
+     "sympy/geometry/tests/test_point.py::test_concyclic_doctest_bug",
+     "sympy/geometry/tests/test_point.py::test_issue_9214",
+     "sympy/geometry/tests/test_point.py::test_point",
+     "sympy/geometry/tests/test_point.py::test_point3D"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/geometry/tests/test_point.py::test_arguments": "fail: AttributeError: 'tuple' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_concyclic_doctest_bug": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_issue_9214": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_point": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'",
+     "sympy/geometry/tests/test_point.py::test_point3D": "fail: AttributeError: 'list' object has no attribute 'ambient_dimension'"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "Point2D(2.00000000000000, 2.00000000000000)",
+      "after": "Point2D(2.00000000000000, 2.00000000000000)"
+     },
+     {
+      "i": 4,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 5,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 6,
+      "before": "GeometryError: Don't know how to add 1.5*Point2D(2, 3) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 7,
+      "before": "GeometryError: Don't know how to add 3.0*Point2D(-1, -1) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 8,
+      "before": "GeometryError: Don't know how to add 0.5*Point2D(5, 5) and a Point object",
+      "after": "AttributeError: 'Mul' object has no attribute 'ambient_dimension'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        217
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ],
+       [
+        "sympy/geometry/point.py",
+        303
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -5,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 3,
+   "step": 15,
+   "diff": "diff --git a/sympy/geometry/point.py b/sympy/geometry/point.py\n--- a/sympy/geometry/point.py\n+++ b/sympy/geometry/point.py\n@@ -214,7 +214,7 @@\n \n         \"\"\"\n         try:\n-            s, o = Point._normalize_dimension(self, Point(other, evaluate=False))\n+            s, o = Point._normalize_dimension(self, other)\n         except TypeError:\n             raise GeometryError(\"Don't know how to add {} and a Point object\".format(other))\n \n@@ -275,7 +275,7 @@\n         sympy.geometry.point.Point.scale\n         \"\"\"\n         factor = sympify(factor)\n-        coords = [simplify(x*factor) for x in self.args]\n+        coords = [x*factor for x in self.args]\n         return Point(coords, evaluate=False)\n \n     def __neg__(self):\n@@ -299,8 +299,8 @@\n         dim = kwargs.get('dim', dim)\n         # if no dim was given, use the highest dimensional point\n         if dim is None:\n-            dim = max(i.ambient_dimension for i in points)\n-        if all(i.ambient_dimension == dim for i in points):\n+            dim = max(i.ambient_dimension for i in points if hasattr(i, 'ambient_dimension'))\n+        if all(getattr(i, 'ambient_dimension', None) == dim for i in points):\n             return list(points)\n         kwargs['dim'] = dim\n         kwargs['on_morph'] = kwargs.get('on_morph', 'warn')\n",
+   "edits": [
+    "replaced 2 lines at sympy/geometry/point.py:278",
+    "replaced 4 lines at sympy/geometry/point.py:216",
+    "replaced 2 lines at sympy/geometry/point.py:301",
+    "replaced 1 lines at sympy/geometry/point.py:303"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 5,
+    "wrong": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 12,
+    "regressions": [
+     "sympy/geometry/tests/test_point.py::test_arguments",
+     "sympy/geometry/tests/test_point.py::test_point3D"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/geometry/tests/test_point.py::test_arguments": "fail: AssertionError: ",
+     "sympy/geometry/tests/test_point.py::test_point3D": "fail: ValueError: Nonzero coordinates cannot be removed."
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "Point2D(2.00000000000000, 2.00000000000000)",
+      "after": "Point2D(2.00000000000000, 2.00000000000000)"
+     },
+     {
+      "i": 4,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "after": "GeometryError: Don't know how to add 2.0*Point2D(1, 1) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "GeometryError: Don't know how to add 1.5*Point2D(2, 3) and a Point object",
+      "after": "GeometryError: Don't know how to add 1.5*Point2D(2, 3) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 7,
+      "before": "GeometryError: Don't know how to add 3.0*Point2D(-1, -1) and a Point object",
+      "after": "GeometryError: Don't know how to add 3.0*Point2D(-1, -1) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 8,
+      "before": "GeometryError: Don't know how to add 0.5*Point2D(5, 5) and a Point object",
+      "after": "GeometryError: Don't know how to add 0.5*Point2D(5, 5) and a Point object",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/geometry/point.py",
+        219
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -2,
+    0,
+    0,
+    -5,
+    0,
+    0
+   ],
+   "paged_in": [
+    "sympy/core/basic.py:Basic.xreplace",
+    "sympy/core/basic.py:Atom._eval_simplify"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 114926,
+  "output_tokens": 1657,
+  "seconds": 36.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 48.7
+}

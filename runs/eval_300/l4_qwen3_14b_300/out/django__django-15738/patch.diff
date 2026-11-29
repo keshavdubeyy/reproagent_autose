@@ -1,0 +1,28 @@
+diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py
+--- a/django/db/backends/base/schema.py
++++ b/django/db/backends/base/schema.py
+@@ -523,8 +523,16 @@
+         unique_togethers must be doubly-nested, not the single-nested
+         ["foo", "bar"] format.
+         """
++        # Check if the field types are compatible (not transitioning from ForeignKey to ManyToMany)
++        is_compatible = all(
++            not (isinstance(model._meta.get_field(field), models.ForeignKey) and 
++                 isinstance(model._meta.get_field(field), models.ManyToManyField))
++            for field in old_unique_together + new_unique_together
++        )
++
+         olds = {tuple(fields) for fields in old_unique_together}
+         news = {tuple(fields) for fields in new_unique_together}
++
+         # Deleted uniques
+         for fields in olds.difference(news):
+             self._delete_composed_index(
+@@ -533,6 +541,7 @@
+                 {"unique": True, "primary_key": False},
+                 self.sql_delete_unique,
+             )
++
+         # Created uniques
+         for field_names in news.difference(olds):
+             fields = [model._meta.get_field(field) for field in field_names]

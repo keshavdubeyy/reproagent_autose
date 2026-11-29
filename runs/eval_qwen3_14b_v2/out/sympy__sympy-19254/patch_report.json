@@ -1,0 +1,589 @@
+{
+ "instance_id": "sympy__sympy-19254",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-19254/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/polys/factortools.py:dup_zz_mignotte_bound",
+  "sympy/polys/factortools.py:dmp_zz_mignotte_bound",
+  "sympy/polys/densearith.py:dup_max_norm",
+  "sympy/polys/densearith.py:dup_abs",
+  "sympy/polys/densearith.py:dmp_max_norm",
+  "sympy/polys/densearith.py:dup_l1_norm"
+ ],
+ "paged_in": [
+  "sympy/polys/densearith.py:dup_abs",
+  "sympy/polys/densearith.py:dmp_max_norm",
+  "sympy/polys/densearith.py:dup_l1_norm"
+ ],
+ "plan": [
+  "dup_zz_mignotte_bound: Replace the return statement with the Knuth-Cohen bound formula: `K.sqrt(K(n + 1)) * 2**(n - 1) * a * b` to compute a tighter upper bound for univariate polynomials.",
+  "dmp_zz_mignotte_bound: Replace the return statement with the Knuth-Cohen bound formula: `K.sqrt(K(n + 1)) * 2**(n - 1) * a * b` to compute a tighter upper bound for multivariate polynomials."
+ ],
+ "new_methods": [],
+ "statements": 7,
+ "tests_before": 70,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 5,
+ "tests_frozen": [
+  "eeb526f5c5d746e6",
+  "b74375b1e1d601cd",
+  "c6da41369efb56a0",
+  "f29a42c494315ad8"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "dup_zz_mignotte_bound",
+    "observed": "The function returns 32 for the polynomial 2*x^2 + 3*x + 4, which is the Mignotte bound. This is incorrect as the Knuth-Cohen bound should provide a tighter upper bound of 24.",
+    "expected": "The function should return the Knuth-Cohen bound, which is a tighter upper bound for polynomial factorization.",
+    "cause": "The function uses the Mignotte bound formula `K.sqrt(K(n + 1)) * 2**n * a * b` instead of the Knuth-Cohen bound formula `K.sqrt(K(n + 1)) * 2**(n - 1) * a * b`.",
+    "step": 1
+   },
+   {
+    "function": "dmp_zz_mignotte_bound",
+    "observed": "The function returns a value based on the Mignotte bound formula, which is incorrect as the Knuth-Cohen bound should provide a tighter upper bound.",
+    "expected": "The function should return the Knuth-Cohen bound, which is a tighter upper bound for polynomial factorization.",
+    "cause": "The function uses the Mignotte bound formula `K.sqrt(K(n + 1)) * 2**n * a * b` instead of the Knuth-Cohen bound formula `K.sqrt(K(n + 1)) * 2**(n - 1) * a * b`.",
+    "step": 4
+   },
+   {
+    "function": "dup_abs",
+    "observed": "The function returns `None` because `f` is not iterable, leading to a `TypeError`.",
+    "expected": "The functions should handle symbolic polynomials by converting them into a list of coefficients or ensuring they are iterable.",
+    "cause": "The functions `dup_abs`, `dup_max_norm`, and `dmp_max_norm` are returning `None` because the input `f` is not iterable. This is likely due to `f` being a symbolic expression (like `Add`) instead of a list of coefficients. The code assumes `f` is a list, but in the test case, `f` is a symbolic polynomial, which is not iterable.",
+    "step": 10
+   },
+   {
+    "function": "dup_max_norm",
+    "observed": "The code raises an `AttributeError` because `K` does not have a `gens` attribute.",
+    "expected": "The code should not assume that `K` has a `gens` attribute. Instead, it should use a different approach to handle the polynomial coefficients.",
+    "cause": "The code uses `K.gens` which is not available for the `PythonIntegerRing` object. The `K` object does not have a `gens` attribute, leading to an `AttributeError`.",
+    "step": 16
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/polys/factortools.py b/sympy/polys/factortools.py\n--- a/sympy/polys/factortools.py\n+++ b/sympy/polys/factortools.py\n@@ -129,7 +129,7 @@\n     b = abs(dup_LC(f, K))\n     n = dup_degree(f)\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dmp_zz_mignotte_bound(f, u, K):\n@@ -138,7 +138,7 @@\n     b = abs(dmp_ground_LC(f, u, K))\n     n = sum(dmp_degree_list(f, u))\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dup_zz_hensel_step(m, f, g, h, s, t, K):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 6,
+   "diff": "diff --git a/sympy/polys/factortools.py b/sympy/polys/factortools.py\n--- a/sympy/polys/factortools.py\n+++ b/sympy/polys/factortools.py\n@@ -129,7 +129,7 @@\n     b = abs(dup_LC(f, K))\n     n = dup_degree(f)\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dmp_zz_mignotte_bound(f, u, K):\n@@ -138,7 +138,7 @@\n     b = abs(dmp_ground_LC(f, u, K))\n     n = sum(dmp_degree_list(f, u))\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dup_zz_hensel_step(m, f, g, h, s, t, K):\n",
+   "edits": [
+    "replaced 1 lines at sympy/polys/factortools.py:132",
+    "replaced 1 lines at sympy/polys/factortools.py:141"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 5,
+    "wrong": [
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 21,
+    "regressions": [
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_mignotte_bound",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_wang",
+     "sympy/polys/tests/test_factortools.py::test_dup_zz_mignotte_bound"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_mignotte_bound": "fail: AssertionError: ",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_wang": "fail: AssertionError: ",
+     "sympy/polys/tests/test_factortools.py::test_dup_zz_mignotte_bound": "fail: AssertionError: "
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not iterable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1723
+       ],
+       [
+        "sympy/polys/densearith.py",
+        450
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not iterable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1723
+       ],
+       [
+        "sympy/polys/densearith.py",
+        450
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 4,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not iterable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1723
+       ],
+       [
+        "sympy/polys/densearith.py",
+        450
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not iterable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1723
+       ],
+       [
+        "sympy/polys/densearith.py",
+        450
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not iterable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        137
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1745
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -3,
+    0,
+    0,
+    -5,
+    0,
+    0
+   ],
+   "paged_in": [
+    "sympy/polys/densearith.py:dup_abs",
+    "sympy/polys/densearith.py:dmp_max_norm"
+   ]
+  },
+  {
+   "n": 1,
+   "step": 14,
+   "diff": "diff --git a/sympy/polys/densearith.py b/sympy/polys/densearith.py\n--- a/sympy/polys/densearith.py\n+++ b/sympy/polys/densearith.py\n@@ -447,7 +447,9 @@\n     x**2 + 1\n \n     \"\"\"\n-    return [ K.abs(coeff) for coeff in f ]\n+    from sympy import Poly\n+\n+    return [ K.abs(coeff) for coeff in Poly(f, K.gens).all_coeffs() ]\n \n \n def dmp_abs(f, u, K):\n@@ -1717,10 +1719,12 @@\n     3\n \n     \"\"\"\n+    from sympy import Poly\n+\n     if not f:\n         return K.zero\n     else:\n-        return max(dup_abs(f, K))\n+        return max([ K.abs(coeff) for coeff in Poly(f, K.gens).all_coeffs() ])\n \n \n def dmp_max_norm(f, u, K):\n@@ -1737,12 +1741,14 @@\n     3\n \n     \"\"\"\n+    from sympy import Poly\n+\n     if not u:\n         return dup_max_norm(f, K)\n \n     v = u - 1\n \n-    return max([ dmp_max_norm(c, v, K) for c in f ])\n+    return max([ dmp_max_norm(c, v, K) for c in Poly(f, K.gens).all_coeffs() ])\n \n \n def dup_l1_norm(f, K):\ndiff --git a/sympy/polys/factortools.py b/sympy/polys/factortools.py\n--- a/sympy/polys/factortools.py\n+++ b/sympy/polys/factortools.py\n@@ -129,7 +129,7 @@\n     b = abs(dup_LC(f, K))\n     n = dup_degree(f)\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dmp_zz_mignotte_bound(f, u, K):\n@@ -138,7 +138,7 @@\n     b = abs(dmp_ground_LC(f, u, K))\n     n = sum(dmp_degree_list(f, u))\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dup_zz_hensel_step(m, f, g, h, s, t, K):\n",
+   "edits": [
+    "replaced 1 lines at sympy/polys/factortools.py:132",
+    "replaced 1 lines at sympy/polys/factortools.py:141",
+    "replaced 1 lines at sympy/polys/densearith.py:450",
+    "replaced 4 lines at sympy/polys/densearith.py:1722",
+    "replaced 6 lines at sympy/polys/densearith.py:1744"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 5,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 70,
+    "regressions": [
+     "sympy/polys/tests/test_densearith.py::test_dmp_abs",
+     "sympy/polys/tests/test_densearith.py::test_dmp_l1_norm",
+     "sympy/polys/tests/test_densearith.py::test_dmp_max_norm",
+     "sympy/polys/tests/test_densearith.py::test_dup_abs",
+     "sympy/polys/tests/test_densearith.py::test_dup_l1_norm",
+     "sympy/polys/tests/test_densearith.py::test_dup_max_norm",
+     "sympy/polys/tests/test_factortools.py::test_dmp_ext_factor",
+     "sympy/polys/tests/test_factortools.py::test_dmp_factor_list",
+     "sympy/polys/tests/test_factortools.py::test_dmp_irreducible_p",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_factor",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_mignotte_bound",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_wang",
+     "sympy/polys/tests/test_factortools.py::test_dup_cyclotomic_p",
+     "sympy/polys/tests/test_factortools.py::test_dup_ext_factor",
+     "sympy/polys/tests/test_factortools.py::test_dup_factor_list",
+     "sympy/polys/tests/test_factortools.py::test_dup_irreducible_p",
+     "sympy/polys/tests/test_factortools.py::test_dup_zz_factor",
+     "sympy/polys/tests/test_factortools.py::test_dup_zz_mignotte_bound",
+     "sympy/polys/tests/test_factortools.py::test_issue_6355"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/polys/tests/test_densearith.py::test_dmp_abs": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dmp_l1_norm": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dmp_max_norm": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dup_abs": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dup_l1_norm": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1727
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 3,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1727
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 4,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1727
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 5,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        128
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1727
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 6,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        137
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1751
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -19,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": [
+    "sympy/polys/densearith.py:dup_l1_norm"
+   ]
+  },
+  {
+   "n": 2,
+   "step": 18,
+   "diff": "diff --git a/sympy/polys/densearith.py b/sympy/polys/densearith.py\n--- a/sympy/polys/densearith.py\n+++ b/sympy/polys/densearith.py\n@@ -447,7 +447,9 @@\n     x**2 + 1\n \n     \"\"\"\n-    return [ K.abs(coeff) for coeff in f ]\n+    from sympy import Poly\n+\n+    return [ K.abs(coeff) for coeff in Poly(f, K.gens).all_coeffs() ]\n \n \n def dmp_abs(f, u, K):\n@@ -1717,10 +1719,12 @@\n     3\n \n     \"\"\"\n+    from sympy import Poly\n+\n     if not f:\n         return K.zero\n     else:\n-        return max(dup_abs(f, K))\n+        return max([ K.abs(coeff) for coeff in Poly(f).all_coeffs() ])\n \n \n def dmp_max_norm(f, u, K):\n@@ -1737,12 +1741,14 @@\n     3\n \n     \"\"\"\n+    from sympy import Poly\n+\n     if not u:\n         return dup_max_norm(f, K)\n \n     v = u - 1\n \n-    return max([ dmp_max_norm(c, v, K) for c in f ])\n+    return max([ dmp_max_norm(c, v, K) for c in Poly(f, K.gens).all_coeffs() ])\n \n \n def dup_l1_norm(f, K):\ndiff --git a/sympy/polys/factortools.py b/sympy/polys/factortools.py\n--- a/sympy/polys/factortools.py\n+++ b/sympy/polys/factortools.py\n@@ -129,7 +129,7 @@\n     b = abs(dup_LC(f, K))\n     n = dup_degree(f)\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dmp_zz_mignotte_bound(f, u, K):\n@@ -138,7 +138,7 @@\n     b = abs(dmp_ground_LC(f, u, K))\n     n = sum(dmp_degree_list(f, u))\n \n-    return K.sqrt(K(n + 1))*2**n*a*b\n+    return K.sqrt(K(n + 1)) * 2**(n - 1) * a * b\n \n \n def dup_zz_hensel_step(m, f, g, h, s, t, K):\n",
+   "edits": [
+    "replaced 1 lines at sympy/polys/factortools.py:132",
+    "replaced 1 lines at sympy/polys/factortools.py:141",
+    "replaced 1 lines at sympy/polys/densearith.py:450",
+    "replaced 4 lines at sympy/polys/densearith.py:1722",
+    "replaced 6 lines at sympy/polys/densearith.py:1744",
+    "replaced 6 lines at sympy/polys/densearith.py:1722"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 5,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 70,
+    "regressions": [
+     "sympy/polys/tests/test_densearith.py::test_dmp_abs",
+     "sympy/polys/tests/test_densearith.py::test_dmp_l1_norm",
+     "sympy/polys/tests/test_densearith.py::test_dmp_max_norm",
+     "sympy/polys/tests/test_densearith.py::test_dup_abs",
+     "sympy/polys/tests/test_densearith.py::test_dup_l1_norm",
+     "sympy/polys/tests/test_densearith.py::test_dup_max_norm",
+     "sympy/polys/tests/test_factortools.py::test_dmp_ext_factor",
+     "sympy/polys/tests/test_factortools.py::test_dmp_factor_list",
+     "sympy/polys/tests/test_factortools.py::test_dmp_irreducible_p",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_factor",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_mignotte_bound",
+     "sympy/polys/tests/test_factortools.py::test_dmp_zz_wang",
+     "sympy/polys/tests/test_factortools.py::test_dup_cyclotomic_p",
+     "sympy/polys/tests/test_factortools.py::test_dup_ext_factor",
+     "sympy/polys/tests/test_factortools.py::test_dup_factor_list",
+     "sympy/polys/tests/test_factortools.py::test_dup_irreducible_p",
+     "sympy/polys/tests/test_factortools.py::test_dup_zz_factor",
+     "sympy/polys/tests/test_factortools.py::test_dup_zz_mignotte_bound",
+     "sympy/polys/tests/test_factortools.py::test_issue_6355"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/polys/tests/test_densearith.py::test_dmp_abs": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dmp_l1_norm": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dmp_max_norm": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dup_abs": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+     "sympy/polys/tests/test_densearith.py::test_dup_l1_norm": "fail: AttributeError: 'PythonIntegerRing' object has no attribute 'gens'"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not subscriptable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        129
+       ],
+       [
+        "sympy/polys/densebasic.py",
+        31
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 3,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not subscriptable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        129
+       ],
+       [
+        "sympy/polys/densebasic.py",
+        31
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 4,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not subscriptable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        129
+       ],
+       [
+        "sympy/polys/densebasic.py",
+        31
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 5,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "TypeError: 'Add' object is not subscriptable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        129
+       ],
+       [
+        "sympy/polys/densebasic.py",
+        31
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 6,
+      "before": "TypeError: 'Add' object is not iterable",
+      "after": "AttributeError: 'PythonIntegerRing' object has no attribute 'gens'",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/polys/factortools.py",
+        137
+       ],
+       [
+        "sympy/polys/densearith.py",
+        1751
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -19,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 75828,
+  "output_tokens": 1654,
+  "seconds": 32.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 38.7
+}

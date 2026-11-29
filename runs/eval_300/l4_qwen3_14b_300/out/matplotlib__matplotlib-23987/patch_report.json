@@ -1,0 +1,247 @@
+{
+ "instance_id": "matplotlib__matplotlib-23987",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/matplotlib__matplotlib-23987/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "lib/matplotlib/figure.py:FigureBase.subplots_adjust",
+  "lib/matplotlib/figure.py:FigureBase"
+ ],
+ "paged_in": [],
+ "plan": [
+  "subplots_adjust: Modify the condition that checks for layout engine compatibility to explicitly check if constrained_layout is False before issuing the warning. This ensures that the warning is not raised when constrained_layout is disabled."
+ ],
+ "new_methods": [],
+ "statements": 2,
+ "tests_before": 113,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "subplots_adjust",
+    "observed": "The UserWarning is generated even when constrained_layout=False is explicitly set. This is because the method checks the compatibility of the layout engine with subplots_adjust but does not account for the constrained_layout parameter.",
+    "expected": "No warning should be generated when constrained_layout=False is explicitly set, since the constrained layout engine is not active.",
+    "cause": "The condition that checks for layout engine compatibility does not explicitly check if constrained_layout is False before issuing the warning. This leads to the warning being raised even when the constrained layout engine is disabled.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 6,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3618,
+    "output_tokens": 22,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "subplots_adjust"
+      },
+      "result": "lib/matplotlib/figure.py:FigureBase.subplots_adjust (lines 1283-1323):\n    def subplots_adjust(self, left=None, bottom=None, right=None, top=None,\n                        wspace=None, hspace=None):\n        \"\"\"\n        Adjust the subplot layout parameters.\n\n        Unset parameters are left unmodified; initial values are given by\n        :rc:`figure.subplot.[name]`.\n\n        Parameters\n        ----------\n        left : float, optional\n            The position of the left edge of the subplots,\n            as a fraction of the figure width.\n        right : float, optional\n            The position of the right edge of the subplots,\n            as a fraction of the figure width.\n        bottom : float, optional\n            The position of the bottom edge of the subplots,\n            as a fraction of the figure height.\n        top : float, optional\n            The position of the top edge of the subplots,\n            as a fraction of the figure height.\n        wspace : float, optional\n            The width of the padding between subplots,\n            as a fraction of the average Axes width.\n        hspace : float, optional\n            The height of the padding between subplots,\n            as a fraction of the average Axes height.\n        \"\"\"\n        if (self.get_layout_engine() is not None and\n                not self.get_layout_engine().adjust_compatible):\n            _api.warn_external(\n                \"This figure was using a layout engine that is \"\n                \"incompatible with subplots_adjust and/or tight_layout; \"\n                \"not calling subplots_adjust.\")\n            return\n        self.subplotpars.update(left, bottom, right, top, wspace, hspace)\n        for ax in self.axes:\n            if hasattr(ax, 'get_subplotspec'):\n                ax._set_position(ax.get_subplotspec().get_position(self))\n        self.stale = True",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4038,
+    "output_tokens": 133,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "observed": "The UserWarning is generated even when constrained_layout=False is explicitly set. This is because the method checks the compatibility of the layout engine with subplots_adjust but does not account for the constrained_layout parameter.",
+       "expected": "No warning should be generated when constrained_layout=False is explicitly set, since the constrained layout engine is not active.",
+       "cause": "The condition that checks for layout engine compatibility does not explicitly check if constrained_layout is False before issuing the warning. This leads to the warning being raised even when the constrained layout engine is disabled.",
+       "function": "subplots_adjust"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4197,
+    "output_tokens": 107,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "subplots_adjust",
+       "old": "        if (self.get_layout_engine() is not None and\n                not self.get_layout_engine().adjust_compatible):",
+       "new": "        if (self.get_layout_engine() is not None and\n                not self.get_layout_engine().adjust_compatible and\n                self.get_constrained_layout():",
+       "justification": "The warning should only be issued when the layout engine is incompatible and constrained_layout is enabled."
+      },
+      "result": "Error: the edited lib/matplotlib/figure.py no longer parses: '(' was never closed (line 1312)\nNothing was changed.",
+      "code_changed": false,
+      "outcome": "edit_error"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4342,
+    "output_tokens": 103,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "old": "        if (self.get_layout_engine() is not None and\n                not self.get_layout_engine().adjust_compatible):",
+       "function": "subplots_adjust",
+       "justification": "The warning should only be issued when the layout engine is incompatible and constrained_layout is enabled.",
+       "new": "        if (self.get_layout_engine() is not None and\n                not self.get_layout_engine().adjust_compatible and\n                self.get_constrained_layout()):"
+      },
+      "result": "Done: replaced 2 lines at lib/matplotlib/figure.py:1312. The function now reads:\n    def subplots_adjust(self, left=None, bottom=None, right=None, top=None,\n                        wspace=None, hspace=None):\n        \"\"\"\n        Adjust the subplot layout parameters.\n\n        Unset parameters are left unmodified; initial values are given by\n        :rc:`figure.subplot.[name]`.\n\n        Parameters\n        ----------\n        left : float, optional\n            The position of the left edge of the subplots,\n            as a fraction of the figure width.\n        right : float, optional\n            The position of the right edge of the subplots,\n            as a fraction of the figure width.\n        bottom : float, optional\n            The position of the bottom edge of the subplots,\n            as a fraction of the figure height.\n        top : float, optional\n            The position of the top edge of the subplots,\n            as a fraction of the figure height.\n        wspace : float, optional\n            The width of the padding between subplots,\n            as a fraction of the average Axes width.\n        hspace : float, optional\n            The height of the padding between subplots,\n            as a fraction of the average Axes height.\n        \"\"\"\n        if (se",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4723,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- `plt.subplots_adjust(wspace=0)`: changed. Before: '[<matplotlib.lines.Line2D object at 0x7d68367656d0>]'; after: '[<matplotlib.lines.Line2D object at 0x74e671ef7f90>]'\nThe report expects: No warning should be generated when constrained_layout=False is explicitly set, since the constrained layout engine is not active.\nNo warning should be generated when `constrained_layout=False` is explicitly set, since the constrained layout engine is not active.\nThe 113 existing tests of the edited module still pass.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 4947,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py\n--- a/lib/matplotlib/figure.py\n+++ b/lib/matplotlib/figure.py\n@@ -1310,7 +1310,8 @@\n             as a fraction of the average Axes height.\n         \"\"\"\n         if (self.get_layout_engine() is not None and\n-                not self.get_layout_engine().adjust_compatible):\n+                not self.get_layout_engine().adjust_compatible and\n+                self.get_constrained_layout()):\n             _api.warn_external(\n                 \"This figure was using a layout engine that is \"\n                 \"incompatible with subplots_adjust and/or tight_layout; \"\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 4,
+   "diff": "diff --git a/lib/matplotlib/figure.py b/lib/matplotlib/figure.py\n--- a/lib/matplotlib/figure.py\n+++ b/lib/matplotlib/figure.py\n@@ -1310,7 +1310,8 @@\n             as a fraction of the average Axes height.\n         \"\"\"\n         if (self.get_layout_engine() is not None and\n-                not self.get_layout_engine().adjust_compatible):\n+                not self.get_layout_engine().adjust_compatible and\n+                self.get_constrained_layout()):\n             _api.warn_external(\n                 \"This figure was using a layout engine that is \"\n                 \"incompatible with subplots_adjust and/or tight_layout; \"\n",
+   "edits": [
+    "replaced 2 lines at lib/matplotlib/figure.py:1312"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 1,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 113,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "[<matplotlib.lines.Line2D object at 0x7d68367656d0>]",
+      "after": "[<matplotlib.lines.Line2D object at 0x74e671ef7f90>]",
+      "changed": true
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 7,
+  "prompt_tokens": 28054,
+  "output_tokens": 460,
+  "seconds": 13.1,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 53.0
+}

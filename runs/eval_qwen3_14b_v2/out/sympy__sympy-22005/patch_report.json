@@ -1,0 +1,715 @@
+{
+ "instance_id": "sympy__sympy-22005",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-22005/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/solvers/polysys.py:solve_generic._solve_reduced_system",
+  "sympy/solvers/polysys.py:solve_generic",
+  "sympy/polys/polytools.py:groebner",
+  "sympy/solvers/polysys.py:solve_poly_system",
+  "sympy/utilities/misc.py:filldedent",
+  "sympy/polys/polytools.py:parallel_poly_from_expr"
+ ],
+ "paged_in": [
+  "sympy/solvers/polysys.py:solve_generic",
+  "sympy/polys/polytools.py:groebner",
+  "sympy/solvers/polysys.py:solve_poly_system",
+  "sympy/utilities/misc.py:filldedent",
+  "sympy/polys/polytools.py:parallel_poly_from_expr"
+ ],
+ "plan": [
+  "_solve_reduced_system: Change the condition `if len(univariate) == 1` to `if len(univariate) == 1 and len(gens) == 1` to ensure that the system is zero-dimensional (finite solutions) before proceeding.",
+  "_solve_reduced_system: Add a check after the Groebner basis computation: if `len(system) < len(gens)`, raise `NotImplementedError` with the message 'only zero-dimensional systems supported (finite number of solutions)' to handle cases where there are more variables than equations, which implies infinite solutions."
+ ],
+ "new_methods": [],
+ "statements": 7,
+ "tests_before": 4,
+ "best": 3,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 4,
+ "tests_frozen": [
+  "b8681040f7210871",
+  "b89e2e04b120e9f6"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_solve_reduced_system",
+    "observed": "solve_poly_system((y - 1,), x, y) returns [(1,)] instead of raising NotImplementedError",
+    "expected": "The function should raise NotImplementedError with message 'only zero-dimensional systems supported (finite number of solutions)' for any single-equation multi-variable input",
+    "cause": "The function _solve_reduced_system incorrectly assumes that a system with one univariate polynomial and multiple variables is zero-dimensional and has a finite number of solutions. This assumption is encoded in the condition 'if len(univariate) == 1'.",
+    "step": 1
+   },
+   {
+    "function": "_solve_reduced_system",
+    "observed": "solve_poly_system((y - 1,), x, y) now raises `NotImplementedError` instead of returning [(1,)] as expected, but other cases like `solve_poly_system((x - 1,), x, y)` still raise the same error incorrectly.",
+    "expected": "The function should raise `NotImplementedError` for any system where the number of equations is less than the number of variables, as these systems have infinite solutions.",
+    "cause": "The current condition `if len(univariate) == 1 and len(gens) == 1` is not sufficient to handle all cases where the system has more variables than equations. The function still incorrectly proceeds with solving for systems that have infinite solutions, such as `solve_poly_system((y - 1,), x, y)`, and raises an error where it should not. This is because the check for the number of variables versus equations is missing.",
+    "step": 4
+   },
+   {
+    "function": "_solve_reduced_system",
+    "observed": "solve_poly_system((x - 1,), x, y) raises `NotImplementedError` incorrectly, while solve_poly_system((y - 1,), x, y) now raises the correct error.",
+    "expected": "The function should only raise `NotImplementedError` for systems with infinite solutions, not for systems that have a finite number of solutions even if the number of equations is less than the number of variables.",
+    "cause": "The condition `if len(system) < len(gens):` is incorrectly raising an error for cases where the number of equations is less than the number of variables, including valid cases where the system has a finite number of solutions. This is causing valid inputs like `solve_poly_system((x - 1,), x, y)` to raise an error when they should not.",
+    "step": 7
+   },
+   {
+    "function": "_solve_reduced_system",
+    "observed": "solve_poly_system((x - 1,), x, y) raises `NotImplementedError` incorrectly, while solve_poly_system((y - 1,), x, y) now raises the correct error.",
+    "expected": "The function should only raise `NotImplementedError` for systems with infinite solutions, not for systems that have a finite number of solutions even if the number of equations is less than the number of variables.",
+    "cause": "The condition `if len(system) == 1 and len(gens) > 1:` is incorrectly raising an error for cases where the system has one equation and multiple variables, even when the equation is univariate in one of the variables (e.g., `x - 1` is univariate in `x`). This is causing valid inputs like `solve_poly_system((x - 1,), x, y)` to raise an error when they should not.",
+    "step": 10
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/solvers/polysys.py b/sympy/solvers/polysys.py\n--- a/sympy/solvers/polysys.py\n+++ b/sympy/solvers/polysys.py\n@@ -226,9 +226,11 @@\n \n     def _solve_reduced_system(system, gens, entry=False):\n         \"\"\"Recursively solves reduced polynomial systems. \"\"\"\n-        if len(system) == len(gens) == 1:\n-            zeros = list(roots(system[0], gens[-1]).keys())\n-            return [(zero,) for zero in zeros]\n+        if len(system) == 1 and len(gens) > 1 and not any(_is_univariate(eq, gens) for eq in system):\n+            raise NotImplementedError(filldedent('''\n+                only zero-dimensional systems supported\n+                (finite number of solutions)\n+                '''))\n \n         basis = groebner(system, gens, polys=True)\n \n@@ -240,7 +242,7 @@\n \n         univariate = list(filter(_is_univariate, basis))\n \n-        if len(univariate) == 1:\n+        if len(univariate) == 1 and len(gens) == 1:\n             f = univariate.pop()\n         else:\n             raise NotImplementedError(filldedent('''\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/solvers/polysys.py b/sympy/solvers/polysys.py\n--- a/sympy/solvers/polysys.py\n+++ b/sympy/solvers/polysys.py\n@@ -240,7 +240,7 @@\n \n         univariate = list(filter(_is_univariate, basis))\n \n-        if len(univariate) == 1:\n+        if len(univariate) == 1 and len(gens) == 1:\n             f = univariate.pop()\n         else:\n             raise NotImplementedError(filldedent('''\n",
+   "edits": [
+    "replaced 2 lines at sympy/solvers/polysys.py:243"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 1,
+    "changed": 1,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 3,
+    "wrong": [
+     0,
+     4,
+     5,
+     6
+    ],
+    "bug_rows": 4,
+    "bug_rows_fixed": 0,
+    "tests_run": 4,
+    "regressions": [
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system": "fail: NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        285
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        246
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 1,
+      "before": "NameError: name '_is_univariate' is not defined",
+      "after": "NameError: name '_is_univariate' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'univariate' is not defined",
+      "after": "NameError: name 'univariate' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'raises' is not defined",
+      "after": "NameError: name 'raises' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "[(1,)]",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        285
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        246
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        285
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        246
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        285
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        246
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -1,
+    -1,
+    0,
+    -3,
+    0,
+    1
+   ],
+   "paged_in": [
+    "sympy/solvers/polysys.py:solve_generic",
+    "sympy/polys/polytools.py:groebner"
+   ]
+  },
+  {
+   "n": 1,
+   "step": 6,
+   "diff": "diff --git a/sympy/solvers/polysys.py b/sympy/solvers/polysys.py\n--- a/sympy/solvers/polysys.py\n+++ b/sympy/solvers/polysys.py\n@@ -226,9 +226,11 @@\n \n     def _solve_reduced_system(system, gens, entry=False):\n         \"\"\"Recursively solves reduced polynomial systems. \"\"\"\n-        if len(system) == len(gens) == 1:\n-            zeros = list(roots(system[0], gens[-1]).keys())\n-            return [(zero,) for zero in zeros]\n+        if len(system) < len(gens):\n+            raise NotImplementedError(filldedent('''\n+                only zero-dimensional systems supported\n+                (finite number of solutions)\n+                '''))\n \n         basis = groebner(system, gens, polys=True)\n \n@@ -240,7 +242,7 @@\n \n         univariate = list(filter(_is_univariate, basis))\n \n-        if len(univariate) == 1:\n+        if len(univariate) == 1 and len(gens) == 1:\n             f = univariate.pop()\n         else:\n             raise NotImplementedError(filldedent('''\n",
+   "edits": [
+    "replaced 2 lines at sympy/solvers/polysys.py:243",
+    "replaced 3 lines at sympy/solvers/polysys.py:229"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 1,
+    "changed": 1,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 3,
+    "wrong": [
+     0,
+     4,
+     5,
+     6
+    ],
+    "bug_rows": 4,
+    "bug_rows_fixed": 0,
+    "tests_run": 4,
+    "regressions": [
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system": "fail: NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 1,
+      "before": "NameError: name '_is_univariate' is not defined",
+      "after": "NameError: name '_is_univariate' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'univariate' is not defined",
+      "after": "NameError: name 'univariate' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'raises' is not defined",
+      "after": "NameError: name 'raises' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "[(1,)]",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -1,
+    -1,
+    0,
+    -3,
+    0,
+    1
+   ],
+   "paged_in": [
+    "sympy/solvers/polysys.py:solve_poly_system",
+    "sympy/utilities/misc.py:filldedent"
+   ]
+  },
+  {
+   "n": 2,
+   "step": 9,
+   "diff": "diff --git a/sympy/solvers/polysys.py b/sympy/solvers/polysys.py\n--- a/sympy/solvers/polysys.py\n+++ b/sympy/solvers/polysys.py\n@@ -226,9 +226,11 @@\n \n     def _solve_reduced_system(system, gens, entry=False):\n         \"\"\"Recursively solves reduced polynomial systems. \"\"\"\n-        if len(system) == len(gens) == 1:\n-            zeros = list(roots(system[0], gens[-1]).keys())\n-            return [(zero,) for zero in zeros]\n+        if len(system) == 1 and len(gens) > 1:\n+            raise NotImplementedError(filldedent('''\n+                only zero-dimensional systems supported\n+                (finite number of solutions)\n+                '''))\n \n         basis = groebner(system, gens, polys=True)\n \n@@ -240,7 +242,7 @@\n \n         univariate = list(filter(_is_univariate, basis))\n \n-        if len(univariate) == 1:\n+        if len(univariate) == 1 and len(gens) == 1:\n             f = univariate.pop()\n         else:\n             raise NotImplementedError(filldedent('''\n",
+   "edits": [
+    "replaced 2 lines at sympy/solvers/polysys.py:243",
+    "replaced 3 lines at sympy/solvers/polysys.py:229",
+    "replaced 5 lines at sympy/solvers/polysys.py:229"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 1,
+    "changed": 1,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 3,
+    "wrong": [
+     0,
+     4,
+     5,
+     6
+    ],
+    "bug_rows": 4,
+    "bug_rows_fixed": 0,
+    "tests_run": 4,
+    "regressions": [
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system": "fail: NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 1,
+      "before": "NameError: name '_is_univariate' is not defined",
+      "after": "NameError: name '_is_univariate' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'univariate' is not defined",
+      "after": "NameError: name 'univariate' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'raises' is not defined",
+      "after": "NameError: name 'raises' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "[(1,)]",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        230
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -1,
+    -1,
+    0,
+    -3,
+    0,
+    1
+   ],
+   "paged_in": [
+    "sympy/polys/polytools.py:parallel_poly_from_expr"
+   ]
+  },
+  {
+   "n": 3,
+   "step": 12,
+   "diff": "diff --git a/sympy/solvers/polysys.py b/sympy/solvers/polysys.py\n--- a/sympy/solvers/polysys.py\n+++ b/sympy/solvers/polysys.py\n@@ -226,9 +226,11 @@\n \n     def _solve_reduced_system(system, gens, entry=False):\n         \"\"\"Recursively solves reduced polynomial systems. \"\"\"\n-        if len(system) == len(gens) == 1:\n-            zeros = list(roots(system[0], gens[-1]).keys())\n-            return [(zero,) for zero in zeros]\n+        if len(system) == 1 and len(gens) > 1 and not any(_is_univariate(eq, gens) for eq in system):\n+            raise NotImplementedError(filldedent('''\n+                only zero-dimensional systems supported\n+                (finite number of solutions)\n+                '''))\n \n         basis = groebner(system, gens, polys=True)\n \n@@ -240,7 +242,7 @@\n \n         univariate = list(filter(_is_univariate, basis))\n \n-        if len(univariate) == 1:\n+        if len(univariate) == 1 and len(gens) == 1:\n             f = univariate.pop()\n         else:\n             raise NotImplementedError(filldedent('''\n",
+   "edits": [
+    "replaced 2 lines at sympy/solvers/polysys.py:243",
+    "replaced 3 lines at sympy/solvers/polysys.py:229",
+    "replaced 5 lines at sympy/solvers/polysys.py:229",
+    "replaced 5 lines at sympy/solvers/polysys.py:229"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 1,
+    "changed": 4,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [
+     4
+    ],
+    "bug_rows": 4,
+    "bug_rows_fixed": 0,
+    "tests_run": 4,
+    "regressions": [
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/solvers/tests/test_polysys.py::test_solve_poly_system": "fail: NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "TypeError: _is_univariate() takes 1 positional argument but 2 were given",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 1,
+      "before": "NameError: name '_is_univariate' is not defined",
+      "after": "NameError: name '_is_univariate' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'univariate' is not defined",
+      "after": "NameError: name 'univariate' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'raises' is not defined",
+      "after": "NameError: name 'raises' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "[(1,)]",
+      "after": "TypeError: _is_univariate() takes 1 positional argument but 2 were given",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "TypeError: _is_univariate() takes 1 positional argument but 2 were given",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 6,
+      "before": "NotImplementedError: \nonly zero-dimensional systems supported (finite number of solutions)",
+      "after": "TypeError: _is_univariate() takes 1 positional argument but 2 were given",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/solvers/polysys.py",
+        63
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        287
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ],
+       [
+        "sympy/solvers/polysys.py",
+        229
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -1,
+    -1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 101687,
+  "output_tokens": 1527,
+  "seconds": 34.1,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 51.4
+}

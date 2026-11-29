@@ -1,0 +1,182 @@
+{
+ "instance_id": "mwaskom__seaborn-3407",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/mwaskom__seaborn-3407/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "seaborn/axisgrid.py:PairGrid.map_diag",
+  "seaborn/axisgrid.py:pairplot",
+  "seaborn/utils.py:despine"
+ ],
+ "paged_in": [
+  "seaborn/axisgrid.py:pairplot",
+  "seaborn/utils.py:despine"
+ ],
+ "plan": [
+  "map_diag: Modify the line `vector = self.data[var]` to `vector = self.data[var[0]]` if `var` is a tuple (i.e., part of a MultiIndex). This change ensures that the correct column is accessed when working with MultiIndex columns.",
+  "map_diag: Modify the line `if self._hue_var is not None: hue = self.data[self._hue_var]` to `if self._hue_var is not None: hue = self.data[self._hue_var[0]]` if `self._hue_var` is a tuple. This ensures that the hue variable is correctly accessed when using MultiIndex columns.",
+  "map_diag: Add a check at the beginning of the function to handle MultiIndex columns by flattening them if necessary. For example, add: `if isinstance(var, tuple): var = var[0]`. This ensures that all column access is done using the first level of the MultiIndex."
+ ],
+ "new_methods": [],
+ "statements": 6,
+ "tests_before": 120,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 2,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "map_diag",
+    "observed": "KeyError: '['1'] not in index' is raised when pairplot attempts to access DataFrame columns during the map_diag operation.",
+    "expected": "map_diag should correctly handle MultiIndex columns by accessing the correct level of the index.",
+    "cause": "The line `vector = self.data[var]` assumes that `var` is a single-level column name, which fails when `var` is part of a MultiIndex. This lack of handling for MultiIndex columns results in the KeyError.",
+    "step": 1
+   },
+   {
+    "function": "pairplot",
+    "observed": "The same KeyError is raised when `pairplot` is called with a MultiIndex DataFrame, indicating that the issue is not fully resolved in `map_diag` alone.",
+    "expected": "The `pairplot` function should process MultiIndex columns by flattening them before passing them to `map_diag` to avoid KeyError.",
+    "cause": "The `pairplot` function does not handle MultiIndex columns correctly, leading to the same KeyError when calling `map_diag`. This is because the `pairplot` function does not flatten or process the MultiIndex columns before passing them to `map_diag`.",
+    "step": 5
+   },
+   {
+    "function": "map_diag",
+    "observed": "The same KeyError is raised when `map_diag` is called with a MultiIndex DataFrame, indicating that the issue is not fully resolved in `map_diag` alone.",
+    "expected": "The `map_diag` function should process MultiIndex columns by flattening them before accessing the data to avoid KeyError.",
+    "cause": "The `map_diag` function still fails to handle MultiIndex columns because it does not flatten them before accessing the data. This results in the KeyError when trying to access columns with MultiIndex names.",
+    "step": 12
+   },
+   {
+    "function": "map_diag",
+    "observed": "The same KeyError is raised when `map_diag` is called with a MultiIndex DataFrame, indicating that the issue is not fully resolved in `map_diag` alone.",
+    "expected": "The `map_diag` function should process MultiIndex columns by flattening them before accessing the data to avoid KeyError.",
+    "cause": "The `map_diag` function still fails to handle MultiIndex columns because it does not flatten them before accessing the data. This results in the KeyError when trying to access columns with MultiIndex names.",
+    "step": 17
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 1,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/seaborn/axisgrid.py b/seaborn/axisgrid.py\n--- a/seaborn/axisgrid.py\n+++ b/seaborn/axisgrid.py\n@@ -1487,8 +1487,12 @@\n             else:\n                 plt.sca(ax)\n \n+            if isinstance(var, tuple):\n+                var = var[0]\n             vector = self.data[var]\n             if self._hue_var is not None:\n+                if isinstance(self._hue_var, tuple):\n+                    self._hue_var = self._hue_var[0]\n                 hue = self.data[self._hue_var]\n             else:\n                 hue = None\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/seaborn/axisgrid.py b/seaborn/axisgrid.py\n--- a/seaborn/axisgrid.py\n+++ b/seaborn/axisgrid.py\n@@ -1487,8 +1487,12 @@\n             else:\n                 plt.sca(ax)\n \n+            if isinstance(var, tuple):\n+                var = var[0]\n             vector = self.data[var]\n             if self._hue_var is not None:\n+                if isinstance(self._hue_var, tuple):\n+                    self._hue_var = self._hue_var[0]\n                 hue = self.data[self._hue_var]\n             else:\n                 hue = None\n",
+   "edits": [
+    "replaced 3 lines at seaborn/axisgrid.py:1490"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 2,
+    "wrong": [
+     0,
+     5
+    ],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 120,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "KeyError: \"['1'] not in index\"",
+      "after": "KeyError: \"['1'] not in index\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        2148
+       ],
+       [
+        "seaborn/axisgrid.py",
+        1492
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 1,
+      "before": "3769",
+      "after": "3769"
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 4,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 5,
+      "before": "KeyError: \"['1'] not in index\"",
+      "after": "KeyError: \"['1'] not in index\"",
+      "was_bug": true,
+      "frames": [
+       [
+        "seaborn/axisgrid.py",
+        2148
+       ],
+       [
+        "seaborn/axisgrid.py",
+        1492
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -2,
+    0,
+    0
+   ],
+   "paged_in": [
+    "seaborn/axisgrid.py:pairplot",
+    "seaborn/utils.py:despine"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 113474,
+  "output_tokens": 1622,
+  "seconds": 32.0,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 160.5
+}

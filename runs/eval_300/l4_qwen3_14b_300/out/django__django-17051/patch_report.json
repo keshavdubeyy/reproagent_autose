@@ -1,0 +1,363 @@
+{
+ "instance_id": "django__django-17051",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-17051/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/models/query.py:QuerySet._batched_insert",
+  "django/db/models/query.py:QuerySet._insert",
+  "django/db/models/query.py:QuerySet"
+ ],
+ "paged_in": [],
+ "plan": [
+  "QuerySet: In `_batched_insert`, modify the condition that checks `on_conflict is None` to also allow `on_conflict` with `update_conflicts=True`. This will ensure that `returning_fields` is used when necessary to retrieve primary key values for inserted rows.",
+  "QuerySet: In `_insert`, update the logic to include the `RETURNING` clause in the SQL query when `on_conflict` is not `None` and `update_conflicts=True`. This will ensure that primary key values are returned for newly inserted rows during bulk upsert operations."
+ ],
+ "new_methods": [],
+ "statements": 1,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_batched_insert",
+    "observed": "The current code does not use returning_fields when on_conflict is not None, which leads to not retrieving the primary key values for newly inserted rows during bulk upsert operations.",
+    "expected": "The code should use returning_fields even when on_conflict is not None, specifically when update_conflicts=True, to retrieve the primary key values for newly inserted rows.",
+    "cause": "The condition `on_conflict is None` in `_batched_insert` prevents the use of `returning_fields` when `on_conflict` is not None, which is incorrect when `update_conflicts=True`.",
+    "step": 2
+   },
+   {
+    "function": "_insert",
+    "observed": "The current code does not include the `RETURNING` clause in the SQL query when `on_conflict` is not `None` and `update_conflicts=True`, leading to missing primary key values in the returned objects.",
+    "expected": "The `_insert` method should include the `RETURNING` clause in the SQL query when `on_conflict` is not `None` and `update_conflicts=True` to retrieve primary key values for newly inserted rows.",
+    "cause": "The `_insert` method does not handle the case where `update_conflicts=True` and `on_conflict` is not `None` by properly including the `RETURNING` clause in the generated SQL query, leading to missing primary key values in the returned objects.",
+    "step": 5
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 9,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3833,
+    "output_tokens": 22,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_batched_insert"
+      },
+      "result": "django/db/models/query.py:QuerySet._batched_insert (lines 1821-1858):\n    def _batched_insert(\n        self,\n        objs,\n        fields,\n        batch_size,\n        on_conflict=None,\n        update_fields=None,\n        unique_fields=None,\n    ):\n        \"\"\"\n        Helper method for bulk_create() to insert objs one batch at a time.\n        \"\"\"\n        connection = connections[self.db]\n        ops = connection.ops\n        max_batch_size = max(ops.bulk_batch_size(fields, objs), 1)\n        batch_size = min(batch_size, max_batch_size) if batch_size else max_batch_size\n        inserted_rows = []\n        bulk_return = connection.features.can_return_rows_from_bulk_insert\n        for item in [objs[i : i + batch_size] for i in range(0, len(objs), batch_size)]:\n            if bulk_return and on_conflict is None:\n                inserted_rows.extend(\n                    self._insert(\n                        item,\n                        fields=fields,\n                        using=self.db,\n                        returning_fields=self.model._meta.db_returning_fields,\n                    )\n                )\n            else:\n                self._insert(\n                    item,\n                    fields=fields,\n                    using=self.db,\n                    on_conflict=on_conflict,\n                    update_fields=update_fields,\n                    unique_fields=unique_fields,\n                )\n        return inserted_rows",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4148,
+    "output_tokens": 20,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_insert"
+      },
+      "result": "django/db/models/query.py:QuerySet._insert (lines 1791-1816):\n    def _insert(\n        self,\n        objs,\n        fields,\n        returning_fields=None,\n        raw=False,\n        using=None,\n        on_conflict=None,\n        update_fields=None,\n        unique_fields=None,\n    ):\n        \"\"\"\n        Insert a new record for the given model. This provides an interface to\n        the InsertQuery class and is how Model.save() is implemented.\n        \"\"\"\n        self._for_write = True\n        if using is None:\n            using = self.db\n        query = sql.InsertQuery(\n            self.model,\n            on_conflict=on_conflict,\n            update_fields=update_fields,\n            unique_fields=unique_fields,\n        )\n        query.insert_values(fields, objs, raw=raw)\n        return query.get_compiler(using=using).execute_sql(returning_fields)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4365,
+    "output_tokens": 147,
+    "seconds": 2.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "observed": "The current code does not use returning_fields when on_conflict is not None, which leads to not retrieving the primary key values for newly inserted rows during bulk upsert operations.",
+       "expected": "The code should use returning_fields even when on_conflict is not None, specifically when update_conflicts=True, to retrieve the primary key values for newly inserted rows.",
+       "cause": "The condition `on_conflict is None` in `_batched_insert` prevents the use of `returning_fields` when `on_conflict` is not None, which is incorrect when `update_conflicts=True`.",
+       "function": "_batched_insert"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4538,
+    "output_tokens": 282,
+    "seconds": 3.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "            if bulk_return and (on_conflict is None or (on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts'])):\n                inserted_rows.extend(\n                    self._insert(\n                        item,\n                        fields=fields,\n                        using=self.db,\n                        returning_fields=self.model._meta.db_returning_fields,\n                    )\n                )\n            else:\n                self._insert(\n                    item,\n                    fields=fields,\n                    using=self.db,\n                    on_conflict=on_conflict,\n                    update_fields=update_fields,\n                    unique_fields=unique_fields,\n                )",
+       "function": "_batched_insert",
+       "old": "            if bulk_return and on_conflict is None:\n                inserted_rows.extend(\n                    self._insert(\n                        item,\n                        fields=fields,\n                        using=self.db,\n                        returning_fields=self.model._meta.db_returning_fields,\n                    )\n                )\n            else:\n                self._insert(\n                    item,\n                    fields=fields,\n                    using=self.db,\n                    on_conflict=on_conflict,\n                    update_fields=update_fields,\n                    unique_fields=unique_fields,\n                )"
+      },
+      "result": "Done: replaced 18 lines at django/db/models/query.py:1840. The function now reads:\n    def _batched_insert(\n        self,\n        objs,\n        fields,\n        batch_size,\n        on_conflict=None,\n        update_fields=None,\n        unique_fields=None,\n    ):\n        \"\"\"\n        Helper method for bulk_create() to insert objs one batch at a time.\n        \"\"\"\n        connection = connections[self.db]\n        ops = connection.ops\n        max_batch_size = max(ops.bulk_batch_size(fields, objs), 1)\n        batch_size = min(batch_size, max_batch_size) if batch_size else max_batch_size\n        inserted_rows = []\n        bulk_return = connection.features.can_return_rows_from_bulk_insert\n        for item in [objs[i : i + batch_size] for i in range(0, len(objs), batch_size)]:\n            if bulk_return and (on_conflict is None or (on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts'])):\n                inserted_rows.extend(\n                    self._insert(\n                        item,\n                        fields=fields,\n                        using=self.db,\n                        returning_fields=self.model._meta.db_returning_fields,\n                    )\n                )\n            else:\n                self._insert(\n              ",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5095,
+    "output_tokens": 16,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: When using bulk_create with update_conflicts=True, the returned queryset should contain objects with their primary keys populated for newly inserted rows (rows that were actually inserted as part of this operation).\nWhen using `bulk_create` with `update_conflicts=True`, the returned queryset should \nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5258,
+    "output_tokens": 173,
+    "seconds": 2.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "expected": "The `_insert` method should include the `RETURNING` clause in the SQL query when `on_conflict` is not `None` and `update_conflicts=True` to retrieve primary key values for newly inserted rows.",
+       "function": "_insert",
+       "observed": "The current code does not include the `RETURNING` clause in the SQL query when `on_conflict` is not `None` and `update_conflicts=True`, leading to missing primary key values in the returned objects.",
+       "cause": "The `_insert` method does not handle the case where `update_conflicts=True` and `on_conflict` is not `None` by properly including the `RETURNING` clause in the generated SQL query, leading to missing primary key values in the returned objects."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 5460,
+    "output_tokens": 216,
+    "seconds": 3.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_insert",
+       "new": "        query = sql.InsertQuery(\n            self.model,\n            on_conflict=on_conflict,\n            update_fields=update_fields,\n            unique_fields=unique_fields,\n        )\n        query.insert_values(fields, objs, raw=raw)\n        if on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts']:\n            return query.get_compiler(using=using).execute_sql(returning_fields=self.model._meta.db_returning_fields)\n        return query.get_compiler(using=using).execute_sql(returning_fields)",
+       "old": "        query = sql.InsertQuery(\n            self.model,\n            on_conflict=on_conflict,\n            update_fields=update_fields,\n            unique_fields=unique_fields,\n        )\n        query.insert_values(fields, objs, raw=raw)\n        return query.get_compiler(using=using).execute_sql(returning_fields)"
+      },
+      "result": "Done: replaced 8 lines at django/db/models/query.py:1809. The function now reads:\n    def _insert(\n        self,\n        objs,\n        fields,\n        returning_fields=None,\n        raw=False,\n        using=None,\n        on_conflict=None,\n        update_fields=None,\n        unique_fields=None,\n    ):\n        \"\"\"\n        Insert a new record for the given model. This provides an interface to\n        the InsertQuery class and is how Model.save() is implemented.\n        \"\"\"\n        self._for_write = True\n        if using is None:\n            using = self.db\n        query = sql.InsertQuery(\n            self.model,\n            on_conflict=on_conflict,\n            update_fields=update_fields,\n            unique_fields=unique_fields,\n        )\n        query.insert_values(fields, objs, raw=raw)\n        if on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts']:\n            return query.get_compiler(using=using).execute_sql(returning_fields=self.model._meta.db_returning_fields)\n        return query.get_compiler(using=using).execute_sql(returning_fields)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 5920,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: When using bulk_create with update_conflicts=True, the returned queryset should contain objects with their primary keys populated for newly inserted rows (rows that were actually inserted as part of this operation).\nWhen using `bulk_create` with `update_conflicts=True`, the returned queryset should \nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 1,
+       "became_best": false,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 6083,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/models/query.py b/django/db/models/query.py\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -1837,7 +1837,7 @@\n         inserted_rows = []\n         bulk_return = connection.features.can_return_rows_from_bulk_insert\n         for item in [objs[i : i + batch_size] for i in range(0, len(objs), batch_size)]:\n-            if bulk_return and on_conflict is None:\n+            if bulk_return and (on_conflict is None or (on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts'])):\n                 inserted_rows.extend(\n                     self._insert(\n                         item,\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 4,
+   "diff": "diff --git a/django/db/models/query.py b/django/db/models/query.py\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -1837,7 +1837,7 @@\n         inserted_rows = []\n         bulk_return = connection.features.can_return_rows_from_bulk_insert\n         for item in [objs[i : i + batch_size] for i in range(0, len(objs), batch_size)]:\n-            if bulk_return and on_conflict is None:\n+            if bulk_return and (on_conflict is None or (on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts'])):\n                 inserted_rows.extend(\n                     self._insert(\n                         item,\n",
+   "edits": [
+    "replaced 18 lines at django/db/models/query.py:1840"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'MyModel' is not defined",
+      "after": "NameError: name 'MyModel' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  },
+  {
+   "n": 1,
+   "step": 7,
+   "diff": "diff --git a/django/db/models/query.py b/django/db/models/query.py\n--- a/django/db/models/query.py\n+++ b/django/db/models/query.py\n@@ -1813,6 +1813,8 @@\n             unique_fields=unique_fields,\n         )\n         query.insert_values(fields, objs, raw=raw)\n+        if on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts']:\n+            return query.get_compiler(using=using).execute_sql(returning_fields=self.model._meta.db_returning_fields)\n         return query.get_compiler(using=using).execute_sql(returning_fields)\n \n     _insert.alters_data = True\n@@ -1837,7 +1839,7 @@\n         inserted_rows = []\n         bulk_return = connection.features.can_return_rows_from_bulk_insert\n         for item in [objs[i : i + batch_size] for i in range(0, len(objs), batch_size)]:\n-            if bulk_return and on_conflict is None:\n+            if bulk_return and (on_conflict is None or (on_conflict and 'update_conflicts' in on_conflict and on_conflict['update_conflicts'])):\n                 inserted_rows.extend(\n                     self._insert(\n                         item,\n",
+   "edits": [
+    "replaced 18 lines at django/db/models/query.py:1840",
+    "replaced 8 lines at django/db/models/query.py:1809"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'MyModel' is not defined",
+      "after": "NameError: name 'MyModel' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 10,
+  "prompt_tokens": 46973,
+  "output_tokens": 1062,
+  "seconds": 21.4,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 25.6
+}

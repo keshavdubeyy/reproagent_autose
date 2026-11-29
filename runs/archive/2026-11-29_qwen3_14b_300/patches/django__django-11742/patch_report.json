@@ -1,0 +1,346 @@
+{
+ "instance_id": "django__django-11742",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-11742/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/models/fields/__init__.py:CharField._check_max_length_attribute",
+  "django/db/models/fields/__init__.py:Field._check_choices",
+  "django/db/models/fields/__init__.py:CharField",
+  "django/db/models/fields/__init__.py:Field"
+ ],
+ "paged_in": [],
+ "plan": [
+  "CharField: Add a new method `check_choices_max_length` that computes the maximum length of the choice values and compares it to `max_length`, raising a check error if the max choice length exceeds `max_length`.",
+  "CharField: Modify the `check` method to include a call to `self.check_choices_max_length()` in addition to the existing checks.",
+  "CharField: Implement `check_choices_max_length` to iterate through `self.choices`, compute the maximum length of the choice values, and return a check error if the maximum choice length exceeds `self.max_length`.",
+  "CharField: Ensure that the check error returned by `check_choices_max_length` has the correct error code `fields.E009` and a clear message indicating that the longest choice value exceeds `max_length`."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "CharField",
+    "observed": "The current implementation of `CharField` does not have a method to check if the longest choice value fits within `max_length`. This leads to runtime errors when saving records with values that exceed `max_length`, as the validation is not performed at model check time.",
+    "expected": "The `CharField` class should have a method to check if the longest choice value fits within `max_length` and return a check error if it is not.",
+    "cause": "The `CharField` class does not have a method to check if the longest choice value fits within `max_length`. This leads to runtime errors when saving records with values that exceed `max_length`, as the validation is not performed at model check time.",
+    "step": 6
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 11,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 4002,
+    "output_tokens": 26,
+    "seconds": 1.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "CharField._check_max_length_attribute"
+      },
+      "result": "Unknown function 'CharField._check_max_length_attribute'; you may view: _check_max_length_attribute, _check_choices, CharField, Field, __init__, check, cast_db_type, get_internal_type, to_python, get_prep_value, formfield, _description, __str__, __repr__, _check_field_name, _check_db_index, _check_null_allowed_for_primary_keys, _check_backend_specific_checks, _check_validators, _check_deprecation_details, get_col, cached_col, select_format, deconstruct, clone, __eq__, __lt__, __hash__, __deepcopy__, __copy__, __reduce__, get_pk_value_on_save, validators, run_validators, validate, clean, db_type_parameters, db_check, db_type",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4195,
+    "output_tokens": 20,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "CharField"
+      },
+      "result": "django/db/models/fields/__init__.py:CharField (lines 947-1007):\nclass CharField(Field):\n    description = _(\"String (up to %(max_length)s)\")\n\n    def __init__(self, *args, **kwargs):\n        super().__init__(*args, **kwargs)\n        self.validators.append(validators.MaxLengthValidator(self.max_length))\n\n    def check(self, **kwargs):\n        return [\n            *super().check(**kwargs),\n            *self._check_max_length_attribute(**kwargs),\n        ]\n\n    def _check_max_length_attribute(self, **kwargs):\n        if self.max_length is None:\n            return [\n                checks.Error(\n                    \"CharFields must define a 'max_length' attribute.\",\n                    obj=self,\n                    id='fields.E120',\n                )\n            ]\n        elif (not isinstance(self.max_length, int) or isinstance(self.max_length, bool) or\n                self.max_length <= 0):\n            return [\n                checks.Error(\n                    \"'max_length' must be a positive integer.\",\n                    obj=self,\n                    id='fields.E121',\n                )\n            ]\n        else:\n            return []\n\n    def cast_db_type(self, connection):\n        if self.max_length is None:\n            return connection.ops.cast_char_field_without_max_length\n        return super().cast_db_type(connection)\n\n    def get_internal_type(self):\n        return \"CharField\"\n\n    def to_python(self, value):\n        if isinstance(value, str) or value is None:\n            return value\n        return str(value)\n\n    def get_prep_value(self, value):\n        value = super().get_prep_value(value)\n        return self.to_python(value)\n\n    def formfield(self, **kwargs):\n        # Passing max_length to forms.CharField means that the value's length\n        # will be validated twice. This is considered acceptable since we want\n        # the value in the form field (to pass into widget for example).\n        defaults = {'max_length': self.max_length}\n        # TODO: Handle multiple backends with different feature flags.\n        if self.null and not connection.features.interprets_empty_strings_as_nulls:\n            defaults['empty_value'] = None\n        defaults.update(kwargs)\n        return super().formfield(**defaults)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4640,
+    "output_tokens": 22,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "Field._check_choices"
+      },
+      "result": "Unknown function 'Field._check_choices'; you may view: _check_max_length_attribute, _check_choices, CharField, Field, __init__, check, cast_db_type, get_internal_type, to_python, get_prep_value, formfield, _description, __str__, __repr__, _check_field_name, _check_db_index, _check_null_allowed_for_primary_keys, _check_backend_specific_checks, _check_validators, _check_deprecation_details, get_col, cached_col, select_format, deconstruct, clone, __eq__, __lt__, __hash__, __deepcopy__, __copy__, __reduce__, get_pk_value_on_save, validators, run_validators, validate, clean, db_type_parameters, db_check, db_type",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4827,
+    "output_tokens": 19,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "Field"
+      },
+      "result": "django/db/models/fields/__init__.py:Field (lines 88-898):\n@total_ordering\nclass Field(RegisterLookupMixin):\n    \"\"\"Base class for all field types\"\"\"\n\n    # Designates whether empty strings fundamentally are allowed at the\n    # database level.\n    empty_strings_allowed = True\n    empty_values = list(validators.EMPTY_VALUES)\n\n    # These track each time a Field instance is created. Used to retain order.\n    # The auto_creation_counter is used for fields that Django implicitly\n    # creates, creation_counter is used for all user-specified fields.\n    creation_counter = 0\n    auto_creation_counter = -1\n    default_validators = []  # Default set of validators\n    default_error_messages = {\n        'invalid_choice': _('Value %(value)r is not a valid choice.'),\n        'null': _('This field cannot be null.'),\n        'blank': _('This field cannot be blank.'),\n        'unique': _('%(model_name)s with this %(field_label)s '\n                    'already exists.'),\n        # Translators: The 'lookup_type' is one of 'date', 'year' or 'month'.\n        # Eg: \"Title must be unique for pub_date year\"\n        'unique_for_date': _(\"%(field_label)s must be unique for \"\n                             \"%(date_field_label)s %(lookup_type)s.\"),\n    }\n    system_check_deprecated_details = None\n    system_check_removed_details = None\n\n    # Field flags\n    hidden = False\n\n    many_to_many = None\n    many_to_one = None\n    one_to_many = None\n    one_to_one = None\n    related_model = None\n\n    descriptor_class = DeferredAttribute\n\n    # Generic field type description, usually overridden by subclasses\n    def _description(self):\n        return _('Field of type: %(field_type)s') % {\n            'field_type': self.__class__.__name__\n        }\n    description = property(_description)\n\n    def __init__(self, verbose_name=None, name=None, primary_key=False,\n                 max_length=None, unique=False, blank=False, null=False,\n                 db_index=False, rel=None, default=NOT_PROVIDED, editable=True,\n                 serialize=True, unique_for_date=None, unique_for_month=None,\n                 unique_for_year=None, choices=None, help_text='', db_column=None,\n                 db_tablespace=None, auto_created=False, validators=(),\n                 error_messages=None):\n        self.name = name\n        self.verbose_name = verbose_name  # May be set by set_attributes_from_name\n        self._verbose_name = verbose_name  # Store original for deconstruction\n        self.primary_key = primary_key\n        self.max_length, self._unique = max_length, unique\n        self.blank, self.null = blank, null\n        self.remote_field = rel\n        self.is_relation = self.remote_field is not None\n        self.default = default\n        self.editable = editable\n        self.serialize = serialize\n        self.unique_for_date = unique_for_date\n        self.unique_for_month = unique_for_month\n        self.unique_for_year = unique_for_year\n        if isinstance(choices, collections.abc.Iterator):\n            choices = list(choices)\n        self.choices = choices\n        self.help_text = help_text\n        self.db_index = db_index\n        self.db_column = db_column\n        self._db_tablespace = db_tablespace\n        self.auto_created = auto_created\n\n        # Adjust the appropriate creation counter, and save our local copy.\n        if auto_created:\n            self.creation_counter = Field.auto_creation_counter\n            Field.auto_creation_counter -= 1\n        else:\n            self.creation_counter = Field.creation_counter\n            Field.creation_counter += 1\n\n        self._validators = list(validators)  # Store for deconstruction later\n\n        messages = {}\n        for c in reversed(self.__class__.__mro__):\n            messages.update(getattr(c, 'default_error_messages', {}))\n        messages.update(error_messages or {})\n        self._error_messages = error_messages  # Store for deconstruction later\n        self.error_messages = messages\n\n    def __str__(self):\n        \"\"",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5312,
+    "output_tokens": 153,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "CharField._check_max_length_attribute",
+       "observed": "The current implementation of `_check_max_length_attribute` in `CharField` does not validate that `max_length` is large enough to fit the longest value in `choices`. This leads to runtime errors when saving records with values that exceed `max_length`, as the validation is not performed at model check time.",
+       "expected": "The method should validate that `max_length` is large enough to fit the longest value in `choices` and return a check error if it is not.",
+       "cause": "The method `_check_max_length_attribute` does not check if the longest choice value fits within `max_length`."
+      },
+      "result": "Unknown function 'CharField._check_max_length_attribute'; you may name: _check_max_length_attribute, _check_choices, CharField, Field, __init__, check, cast_db_type, get_internal_type, to_python, get_prep_value, formfield, _description, __str__, __repr__, _check_field_name, _check_db_index, _check_null_allowed_for_primary_keys, _check_backend_specific_checks, _check_validators, _check_deprecation_details, get_col, cached_col, select_format, deconstruct, clone, __eq__, __lt__, __hash__, __deepcopy__, __copy__, __reduce__, get_pk_value_on_save, validators, run_validators, validate, clean, db_type_parameters, db_check, db_type",
+      "code_changed": false,
+      "outcome": "cause_rejected"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5630,
+    "output_tokens": 167,
+    "seconds": 2.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The method `_check_choices` does not perform a check to ensure that the longest choice value fits within the `max_length` of a `CharField`. This is a missed opportunity to catch invalid configurations during model validation.",
+       "expected": "The method should validate that the longest choice value fits within the `max_length` of a `CharField` and return a check error if it is not.",
+       "function": "Field._check_choices",
+       "observed": "The current implementation of `_check_choices` in `Field` does not validate that the longest choice value fits within the `max_length` of a `CharField`. This leads to runtime errors when saving records with values that exceed `max_length`, as the validation is not performed at model validation time."
+      },
+      "result": "Unknown function 'Field._check_choices'; you may name: _check_max_length_attribute, _check_choices, CharField, Field, __init__, check, cast_db_type, get_internal_type, to_python, get_prep_value, formfield, _description, __str__, __repr__, _check_field_name, _check_db_index, _check_null_allowed_for_primary_keys, _check_backend_specific_checks, _check_validators, _check_deprecation_details, get_col, cached_col, select_format, deconstruct, clone, __eq__, __lt__, __hash__, __deepcopy__, __copy__, __reduce__, get_pk_value_on_save, validators, run_validators, validate, clean, db_type_parameters, db_check, db_type",
+      "code_changed": false,
+      "outcome": "cause_rejected"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 5962,
+    "output_tokens": 166,
+    "seconds": 2.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The `CharField` class does not have a method to check if the longest choice value fits within `max_length`. This leads to runtime errors when saving records with values that exceed `max_length`, as the validation is not performed at model check time.",
+       "expected": "The `CharField` class should have a method to check if the longest choice value fits within `max_length` and return a check error if it is not.",
+       "function": "CharField",
+       "observed": "The current implementation of `CharField` does not have a method to check if the longest choice value fits within `max_length`. This leads to runtime errors when saving records with values that exceed `max_length`, as the validation is not performed at model check time."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 6157,
+    "output_tokens": 197,
+    "seconds": 2.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def check_choices_max_length(self):\n        if not self.choices:\n            return []\n        \n        max_length = self.max_length\n        if max_length is None:\n            return []\n        \n        max_choice_length = max(len(str(value)) for value, _ in self.choices)\n        \n        if max_choice_length > max_length:\n            return [\n                checks.Error(\n                    f\"The longest choice value ({max_choice_length}) exceeds the 'max_length' ({max_length}).\",\n                    obj=self,\n                    id='fields.E009',\n                )\n            ]\n        \n        return []",
+       "function": "CharField.check_choices_max_length",
+       "justification": "Adding a new method to check if the longest choice value fits within 'max_length' in CharField."
+      },
+      "result": "Done: added to django/db/models/fields/__init__.py:CharField.",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 6386,
+    "output_tokens": 148,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "CharField.check",
+       "old": "    def check(self, **kwargs):\n        return [\n            *super().check(**kwargs),\n            *self._check_max_length_attribute(**kwargs),\n        ]",
+       "new": "    def check(self, **kwargs):\n        return [\n            *super().check(**kwargs),\n            *self._check_max_length_attribute(**kwargs),\n            *self.check_choices_max_length(),\n        ]",
+       "justification": "Adding a call to the new method 'check_choices_max_length' to ensure that the longest choice value fits within 'max_length' during model check time."
+      },
+      "result": "Done: rewrote django/db/models/fields/__init__.py:CharField.check.",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 6562,
+    "output_tokens": 16,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: When a model field defines both max_length and choices, Django should validate at model check time that the longest choice value fits within max_length, displaying a clear error message (proposing error code fields.E009) if it does not.\nDuring model check time, Django should raise a validation error\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 10,
+    "content": "",
+    "prompt_tokens": 6731,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py\n--- a/django/db/models/fields/__init__.py\n+++ b/django/db/models/fields/__init__.py\n@@ -955,6 +955,7 @@\n         return [\n             *super().check(**kwargs),\n             *self._check_max_length_attribute(**kwargs),\n+            *self.check_choices_max_length(),\n         ]\n \n     def _check_max_length_attribute(self, **kwargs):\n@@ -1005,6 +1006,27 @@\n             defaults['empty_value'] = None\n         defaults.update(kwargs)\n         return super().formfield(**defaults)\n+\n+    def check_choices_max_length(self):\n+        if not self.choices:\n+            return []\n+\n+        max_length = self.max_length\n+        if max_length is None:\n+            return []\n+\n+        max_choice_length = max(len(str(value)) for value, _ in self.choices)\n+\n+        if max_choice_length > max_length:\n+            return [\n+                checks.Error(\n+                    f\"The longest choice value ({max_choice_length}) exceeds the 'max_length' ({max_length}).\",\n+                    obj=self,\n+                    id='fields.E009',\n+                )\n+            ]\n+\n+        return []\n \n \n class CommaSeparatedIntegerField(CharField):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 9,
+   "diff": "diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py\n--- a/django/db/models/fields/__init__.py\n+++ b/django/db/models/fields/__init__.py\n@@ -955,6 +955,7 @@\n         return [\n             *super().check(**kwargs),\n             *self._check_max_length_attribute(**kwargs),\n+            *self.check_choices_max_length(),\n         ]\n \n     def _check_max_length_attribute(self, **kwargs):\n@@ -1005,6 +1006,27 @@\n             defaults['empty_value'] = None\n         defaults.update(kwargs)\n         return super().formfield(**defaults)\n+\n+    def check_choices_max_length(self):\n+        if not self.choices:\n+            return []\n+\n+        max_length = self.max_length\n+        if max_length is None:\n+            return []\n+\n+        max_choice_length = max(len(str(value)) for value, _ in self.choices)\n+\n+        if max_choice_length > max_length:\n+            return [\n+                checks.Error(\n+                    f\"The longest choice value ({max_choice_length}) exceeds the 'max_length' ({max_length}).\",\n+                    obj=self,\n+                    id='fields.E009',\n+                )\n+            ]\n+\n+        return []\n \n \n class CommaSeparatedIntegerField(CharField):\n",
+   "edits": [
+    "added to django/db/models/fields/__init__.py:CharField",
+    "rewrote django/db/models/fields/__init__.py:CharField.check"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 12,
+  "prompt_tokens": 62842,
+  "output_tokens": 1175,
+  "seconds": 23.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 24.2
+}

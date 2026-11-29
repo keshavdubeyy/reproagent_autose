@@ -1,0 +1,429 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autose 300-bug run</title><style>
+:root{--bg:#f5f5f2;--card:#fff;--ink:#1c1c1a;--mute:#66665f;--line:#e2e2dc;--soft:#efefea;--head:#fafaf7;
+--acc:#2f6fdb;--ok:#25804a;--okbg:#e5f3ea;--bad:#b0441c;--badbg:#f8e9e2;--mid:#94690b;--code:#f2f2ee;--flag:#b7791f;--flagbg:#fcf1d8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131312;--card:#1d1d1b;--ink:#ecece7;--mute:#9d9d95;
+--line:#33332e;--soft:#272722;--head:#21211e;--acc:#76a3f3;--ok:#62c486;--okbg:#1c3324;--bad:#ef8e63;--badbg:#3a231a;--mid:#e0b552;
+--code:#181816;--flag:#f0b74a;--flagbg:#3a2e14;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0}body{background:var(--bg);color:var(--ink);font:14px/1.5 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{width:100%;padding:24px 28px 48px}@media (max-width:700px){.wrap{padding:16px}}
+h1{font-size:22px;margin:0}.sub{color:var(--mute);margin:4px 0 18px}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile b{display:flex;align-items:center;gap:8px;font-size:18px;font-variant-numeric:tabular-nums}.tile span.l{color:var(--mute);font-size:12.5px}
+.overall{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+.bar{height:8px;background:var(--soft);border-radius:5px;overflow:hidden;min-width:80px}.bar i{display:block;height:100%;background:var(--acc)}
+.overall .bar{height:10px}.meta{display:flex;flex-wrap:wrap;gap:4px 22px;color:var(--mute);font-size:13px;margin-top:8px}.meta b{color:var(--ink)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tab{appearance:none;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:10px 16px;cursor:pointer;
+border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.tab:hover{color:var(--ink)}.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc)}
+.tab small{font-weight:500;background:var(--soft);border-radius:99px;padding:0 8px;font-size:12px}
+.panel[hidden]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 4px}.card p.d{margin:0 0 12px;color:var(--mute)}
+.card .src{font-size:12px;color:var(--mute);margin:-6px 0 10px}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 32px;margin:4px 0 14px}.kpis b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.kpis span{color:var(--mute);font-size:12px}
+.tw{overflow-x:auto;max-height:70vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px}
+table{width:100%;min-width:1000px;border-collapse:collapse;font-size:13px;table-layout:fixed}
+th:first-child{width:200px}th,td{overflow-wrap:anywhere}td.id{overflow-wrap:normal}
+th{position:sticky;top:0;background:var(--head);text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:8px 10px;
+border-bottom:1px solid var(--line);vertical-align:bottom;z-index:1}
+td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}tbody tr:hover td{background:var(--soft)}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.c{text-align:center}
+td.id{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;white-space:nowrap;font-weight:600}
+td.wrap{min-width:0}
+.y{color:var(--ok);font-weight:600}.n{color:var(--bad);font-weight:600}.m{color:var(--mid);font-weight:600}.na{color:var(--mute)}
+.pill{display:inline-block;font-size:12px;padding:1px 9px;border-radius:99px;background:var(--soft);color:var(--mute);white-space:nowrap;font-weight:600}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}
+.st{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--soft);border-top-color:var(--acc);border-radius:50%;
+animation:sp .8s linear infinite;vertical-align:middle;flex:none}
+.tile .spin{width:18px;height:18px}@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--line)}
+.check{color:var(--ok);font-weight:700}
+details.log{margin-top:8px}summary{cursor:pointer;color:var(--mute);font-size:13px;font-weight:600}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12px/1.5 ui-monospace,Menlo,monospace;overflow:auto;margin:8px 0 0;max-height:360px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:12.5px;margin:0 0 12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.rate{display:flex;align-items:center;gap:10px}.rate .bar{flex:1}
+table.grid td.g{text-align:center;font-weight:600;font-size:12px;border-left:2px solid var(--card)}
+td.g.fix{background:var(--okbg);color:var(--ok)}td.g.bad{background:var(--badbg);color:var(--bad)}td.g.none{background:var(--soft);color:var(--mute)}
+tbody tr:hover td.g.fix{background:var(--okbg)}tbody tr:hover td.g.bad{background:var(--badbg)}
+tr.grp td{background:var(--head);font-weight:700;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid var(--line);background:var(--card)}
+.flag{color:var(--flag);font-weight:700;cursor:help;white-space:nowrap}
+.flag.t{display:inline-block;background:var(--flagbg);border-radius:99px;padding:1px 9px;font-size:12px}
+td.g.skip{background:var(--flagbg)}tbody tr:hover td.g.skip{background:var(--flagbg)}
+.tab small.fl{background:var(--flagbg);color:var(--flag);font-weight:700}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 468px;gap:20px;align-items:start}
+.main{min-width:0}
+.side{position:sticky;top:16px;height:calc(100vh - 32px);display:flex;flex-direction:column;gap:12px}
+.side>.sidecard{flex:1 1 0;min-height:0;overflow:auto}
+.logcard{flex:1 1 0;min-height:0;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);
+border-radius:10px;padding:12px 12px 8px}
+.lh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.lh h2{font-size:16px;margin:0}
+.lgtabs{display:flex;gap:4px;flex-wrap:wrap}
+.lgt{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--mute);font:600 12px inherit;font-family:inherit;
+padding:3px 9px;border-radius:99px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.lgt[aria-selected="true"]{border-color:var(--acc);color:var(--ink);background:var(--soft)}
+.lt{font-size:11px;font-weight:700;border-radius:99px;padding:0 7px;white-space:nowrap}
+.lt.ok{background:var(--okbg);color:var(--ok)}.lt.bad{background:var(--flagbg);color:var(--flag)}
+.legend.sm{font-size:11.5px;margin:6px 0}
+.lscroll{flex:1 1 0;overflow:auto;min-height:0;border:1px solid var(--line);border-radius:8px;background:var(--code)}
+.lgb[hidden]{display:none}
+.ls{border-bottom:1px solid var(--line)}.ls:last-child{border-bottom:0}
+.ls>summary{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--head);
+font-size:12.5px;color:var(--ink);list-style:none;border-bottom:1px solid var(--line)}
+.ls>summary::-webkit-details-marker{display:none}
+.ls>summary::before{content:"▸";color:var(--mute);font-size:11px}.ls[open]>summary::before{content:"▾"}
+.ls.att>summary{box-shadow:inset 3px 0 0 var(--flag)}
+.lst{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lw{color:var(--mute);font-size:11.5px}
+.lb{padding:4px 0;font:11.5px/1.55 ui-monospace,Menlo,monospace}
+.ll{display:flex;gap:6px;padding:0 10px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mute)}
+.ll.a{color:var(--ink);background:var(--flagbg)}.ll.cut{font-style:italic}
+.lm{flex:none;width:12px;text-align:center;color:var(--mute)}.ll.a .lm,.lm.a{color:var(--flag);font-weight:700}
+.sidecard{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.plain{color:var(--mute);font-weight:500}
+.skl{list-style:none;margin:8px 0 0;padding:0}.skl li{padding:7px 0;border-top:1px solid var(--line)}
+.skl .why{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.empty{margin:6px 0 0;color:var(--mute);font-size:13px}
+.sidecard h2{font-size:16px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
+.sidecard p.d{margin:0 0 8px;color:var(--mute);font-size:13px}.sidecard .pp{font-size:12.5px;color:var(--mute);margin:0 0 12px}
+.sidecard .pp b{color:var(--ink)}
+.cnt{display:inline-block;background:var(--flagbg);color:var(--flag);border-radius:99px;padding:0 8px;font-size:12px;font-weight:700}
+.cnt.big{font-size:13px;margin-left:auto}
+.sg{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.sg h3{font-size:13px;margin:0 0 6px;display:flex;align-items:center;gap:8px}
+.sidecard ul{list-style:none;margin:0;padding:0}.sg li{padding:8px 0;border-bottom:1px dashed var(--line)}.sg li:last-child{border-bottom:0}
+.r1{display:flex;align-items:center;gap:8px}
+.goto{appearance:none;border:0;background:none;padding:0;font:600 12.5px ui-monospace,Menlo,monospace;color:var(--acc);cursor:pointer;text-align:left}
+.goto:hover{text-decoration:underline}
+.why{font-size:13px;margin:3px 0 0 22px}.also{font-size:12px;color:var(--mute);margin:2px 0 0 22px}
+.sg details,.gaps{margin:4px 0 0 22px}.sg details summary{font-size:12px}.sg pre{font-size:11px;max-height:160px;white-space:pre-wrap}
+.hint{font-size:12px;color:var(--mute);margin:0 0 6px}.none{margin:8px 0 0;font-size:13px}
+.gaps{margin:12px 0 0;border-top:1px solid var(--line);padding-top:10px}.gaps li{font-size:12.5px;padding:4px 0}
+.gaps .ids{font:11.5px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);overflow-wrap:anywhere}
+@media (max-width:1400px){.layout{grid-template-columns:minmax(0,1fr) 390px}}
+@media (max-width:1150px){.layout{grid-template-columns:minmax(0,1fr)}
+ .side{position:static;height:auto;order:-1;margin-bottom:4px}
+ .side>.sidecard,.logcard{height:50vh;flex:none}
+ .sidecard ul{max-height:340px;overflow:auto}}
+@media (max-width:700px){.top{grid-template-columns:repeat(2,minmax(0,1fr))}.tile b{font-size:15px}
+ .tab{padding:10px 12px}.kpis{gap:8px 20px}.card{padding:14px}table{min-width:820px}}
+body.locked{overflow:hidden}
+body.locked .wrap{filter:blur(3px);pointer-events:none;user-select:none}
+#lock{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:16px;
+background:rgba(20,20,18,.55)}
+body.locked #lock{display:flex}
+.bignote{position:relative;width:min(760px,100%);min-height:min(560px,88vh);background:#fde98a;color:#2f2700;
+border-radius:4px;padding:56px 56px 40px;box-shadow:0 30px 70px rgba(0,0,0,.45),0 4px 10px rgba(0,0,0,.2);transform:rotate(-1.5deg);
+display:flex;flex-direction:column;justify-content:center;background-image:linear-gradient(#f5d94f 0 34px,transparent 34px)}
+.bignote .pin{position:absolute;top:10px;left:50%;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#c0392b;
+box-shadow:0 3px 5px rgba(0,0,0,.35),inset -3px -3px 0 rgba(0,0,0,.2)}
+.bignote h2{font-size:clamp(56px,11vw,120px);line-height:1;margin:0 0 10px;letter-spacing:.04em}
+.bignote .dn{font-size:clamp(22px,3.4vw,34px);font-weight:700;margin:0 0 18px}
+.bignote .who{font-size:clamp(16px,2vw,21px);line-height:1.5;margin:0 0 28px}
+.bignote label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;opacity:.8}
+.lrow{display:flex;gap:8px;flex-wrap:wrap}
+.lrow input{flex:1;min-width:160px;font:inherit;font-size:15px;padding:9px 12px;border:1px solid rgba(0,0,0,.25);border-radius:6px;
+background:rgba(255,255,255,.75);color:#2f2700}
+.lrow button,.relock{font:inherit;font-weight:700;font-size:14px;padding:9px 16px;border-radius:6px;border:0;background:#2f2700;color:#fde98a;cursor:pointer}
+.lerr{min-height:20px;margin:8px 0 0;font-size:13px;font-weight:600;color:#9b1c1c}
+.bignote.shake{animation:shk .35s}
+@keyframes shk{0%,100%{transform:rotate(-1.5deg)}25%{transform:rotate(-1.5deg) translateX(-10px)}75%{transform:rotate(-1.5deg) translateX(10px)}}
+@media (max-width:600px){.bignote{padding:48px 22px 28px;transform:none}}
+.relock{font-size:12px;padding:4px 12px;margin-left:10px;vertical-align:middle}
+.sw.fix{background:var(--okbg);border-color:var(--ok)}.sw.bad{background:var(--badbg);border-color:var(--bad)}.sw.none{background:var(--soft)}
+.now{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:0 0 16px}
+.now h2{margin:0 0 4px;font-size:20px}.now .sub2{color:var(--mute);margin:0 0 12px}
+.track{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:5px 10px;border-radius:999px;font-size:13px;border:1px solid var(--line);
+color:var(--mute);white-space:nowrap}.chip.done{background:#e7f5ec;color:#1e7a45;border-color:#bfe3cc}
+.chip.cur{background:#fff4d6;color:#8a5a00;border-color:#f0d58a;font-weight:600}.chip.fail{background:#fde8e8;color:#a12a2a;border-color:#f3c0c0}
+@media (prefers-color-scheme: dark){.chip.done{background:#173a26;color:#8fd8ad;border-color:#245c3c}
+.chip.cur{background:#3d3110;color:#f3cf6b;border-color:#6b5517}.chip.fail{background:#3d1717;color:#f0a0a0;border-color:#6b2424}}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:16px}
+.cmp .tile b{font-size:26px}.q{color:var(--mute);font-size:14px;margin:0 0 12px;max-width:980px}
+td small{color:var(--mute)}.mini{font-size:12px;color:var(--mute)}details summary{cursor:pointer;font-weight:600;margin:8px 0}
+.prob{border-left:3px solid #c0392b;padding:4px 10px;margin:4px 0}dl.legend{display:grid;grid-template-columns:max-content 1fr;
+gap:4px 14px;font-size:14px;margin:0}dl.legend dt{font-weight:600}dl.legend dd{margin:0;color:var(--mute)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:18px;align-items:start}
+.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border:1px solid var(--line);
+border-radius:12px;padding:12px 14px}.side h2{margin:0 0 2px;font-size:17px}.side .hint{color:var(--mute);font-size:12px;margin:0 0 10px}
+.lg{border-top:1px solid var(--line);padding:8px 0}.lg:first-of-type{border-top:0}.lg .hd{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.lg .tm{font-variant-numeric:tabular-nums;font-weight:700;font-size:13px;background:var(--line);border-radius:6px;padding:1px 6px}
+.lg .what{font-weight:600;font-size:13px}.lg .dur{color:var(--mute);font-size:12px;margin-left:auto}
+.lg .bug{color:var(--mute);font-size:12px;width:100%}.lg pre{margin:6px 0 0;font-size:11.5px;line-height:1.35;white-space:pre-wrap;
+word-break:break-word;max-height:160px;overflow:auto;padding:6px 8px;border-radius:6px}
+.lg.cur .tm{background:#f0d58a;color:#5a3c00}.lg.fail .tm{background:#f3c0c0;color:#7a1f1f}
+.daysep{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin:10px 0 2px}
+@media (max-width:1100px){.layout{grid-template-columns:1fr}.side{position:static;max-height:none}}</style></head>
+<body data-live="0" data-active="t-all"><div id="lock" role="dialog" aria-modal="true" aria-labelledby="lock-h">
+<div class="bignote">
+ <div class="pin" aria-hidden="true"></div>
+ <h2 id="lock-h">IN USE</h2>
+ <p class="dn">Don't interrupt</p>
+ <p class="who">For any concerns, call or contact <b>Aasritha</b>, <b>Rishabh</b> or <b>Keshav</b>.</p>
+ <form id="lock-f" autocomplete="off">
+  <label for="lock-p">Password to close this note</label>
+  <div class="lrow"><input id="lock-p" type="password" placeholder="Password" required>
+  <button type="submit">Close note</button></div>
+  <p id="lock-e" class="lerr" role="alert"></p>
+ </form>
+</div></div><div class="wrap">
+<h1>Autose · pilot <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
+<p class="sub" id="upd">Updated 16:01:42 · finished, no more refreshing</p>
+<p class="q">Every bug goes through the whole pipeline with qwen3:14b and the final fixer: it finds the code, fixes it, checks
+its own work with the self-test (now inside each bug's own environment, for all 12 projects), and is then graded by the
+project's real hidden tests.</p>
+<div class="layout"><main>
+<div class="now"><h2>✓ Finished</h2><p class="sub2">Every bug has been through all eight steps.</p></div>
+<div class="overall"><div class="bar"><i style="width:100.0%"></i></div>
+<div class="meta"><span>Bugs done <b>11 of 11</b></span><span>Time so far <b>31 min 36 s</b></span>
+<span>Average per bug <b>2 min 46 s</b></span><span>Time left <b>—</b></span>
+<span>Expected finish <b>—</b></span></div></div>
+<div class="cmp">
+ <div class="tile"><span class="l">Officially fixed</span><b>4</b><span class="l">of 10 graded</span></div>
+ <div class="tile"><span class="l">Self-test could judge</span><b>2</b><span class="l">bugs not “can't tell”</span></div>
+ <div class="tile"><span class="l">Wrong hand-ins</span><b>0</b><span class="l">self-test said fixed, official tests said no</span></div>
+ <div class="tile"><span class="l">Problems</span><b>0</b><span class="l">steps that failed (listed below)</span></div>
+ <div class="tile"><span class="l">Free disk</span><b>107 GB</b><span class="l">images are removed after each bug</span></div>
+</div>
+<h2>By project</h2><div class="tw"><table><thead><tr><th>Project</th><th>Done</th><th>Officially fixed</th><th>Self-test could judge</th>
+<th>Avg time per bug</th></tr></thead><tbody><tr><td>astropy</td><td class=num>1 of 1</td><td class=num><b>0</b></td><td class=num>1</td><td class=num>4 min 16 s</td></tr><tr><td>django</td><td class=num>1 of 1</td><td class=num><b>0</b></td><td class=num>0</td><td class=num>2 min 40 s</td></tr><tr><td>matplotlib</td><td class=num>1 of 1</td><td class=num><b>0</b></td><td class=num>0</td><td class=num>4 min 36 s</td></tr><tr><td>requests</td><td class=num>1 of 1</td><td class=num><b>0</b></td><td class=num>0</td><td class=num>3 min 43 s</td></tr><tr><td>xarray</td><td class=num>1 of 1</td><td class=num><b>0</b></td><td class=num>0</td><td class=num>4 min 10 s</td></tr><tr><td>pylint</td><td class=num>1 of 1</td><td class=num><b>0</b></td><td class=num>0</td><td class=num>2 min 03 s</td></tr><tr><td>pytest</td><td class=num>1 of 1</td><td class=num><b>1</b></td><td class=num>0</td><td class=num>2 min 15 s</td></tr><tr><td>scikit-learn</td><td class=num>1 of 1</td><td class=num><b>1</b></td><td class=num>0</td><td class=num>2 min 44 s</td></tr><tr><td>sphinx</td><td class=num>1 of 1</td><td class=num><b>1</b></td><td class=num>0</td><td class=num>3 min 11 s</td></tr><tr><td>sympy</td><td class=num>1 of 1</td><td class=num><b>1</b></td><td class=num>1</td><td class=num>40 s</td></tr><tr><td>flask</td><td class=num>1 of 1</td><td class=num><b>0</b></td><td class=num>0</td><td class=num>18 s</td></tr></tbody></table></div>
+<h2>Bugs</h2><div class="tabs" role="tablist"><button class="tab" type="button" data-p="t-all">All 11</button><button class="tab" type="button" data-p="t-astropy">astropy 1/1</button><button class="tab" type="button" data-p="t-django">django 1/1</button><button class="tab" type="button" data-p="t-flask">flask 1/1</button><button class="tab" type="button" data-p="t-matplotlib">matplotlib 1/1</button><button class="tab" type="button" data-p="t-pylint">pylint 1/1</button><button class="tab" type="button" data-p="t-pytest">pytest 1/1</button><button class="tab" type="button" data-p="t-requests">requests 1/1</button><button class="tab" type="button" data-p="t-scikit-learn">scikit-learn 1/1</button><button class="tab" type="button" data-p="t-sphinx">sphinx 1/1</button><button class="tab" type="button" data-p="t-sympy">sympy 1/1</button><button class="tab" type="button" data-p="t-xarray">xarray 1/1</button></div><section class="panel" id="t-all"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">astropy__astropy-12907<br><span class="mini">get 51 s · index 22 s · search 5 s · locate 46 s · fix 1 min 19 s · official 50 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill bad'>not fixed</span></td><td class="num">2</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">4 min 16 s</td></tr><tr><td class="id">django__django-10914<br><span class="mini">get 52 s · index 34 s · locate 47 s · fix 17 s · official 7 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">2 min 40 s</td></tr><tr><td class="id">matplotlib__matplotlib-18869<br><span class="mini">get 2 min 28 s · index 15 s · run 13 s · locate 49 s · fix 47 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class="na">—</span></td><td class="num">0</td><td class="c"><span class="pill bad">no patch</span></td><td class="num">4 min 36 s</td></tr><tr><td class="id">psf__requests-1963<br><span class="mini">get 40 s · locate 49 s · fix 2 min 12 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class="na">—</span></td><td class="num">0</td><td class="c"><span class="na">—</span></td><td class="num">3 min 43 s</td></tr><tr><td class="id">pydata__xarray-3364<br><span class="mini">get 2 min 25 s · index 6 s · locate 43 s · fix 43 s · official 6 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">4 min 10 s</td></tr><tr><td class="id">pylint-dev__pylint-5859<br><span class="mini">get 46 s · locate 52 s · fix 16 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">2 min 03 s</td></tr><tr><td class="id">pytest-dev__pytest-11143<br><span class="mini">get 41 s · index 7 s · locate 53 s · fix 21 s · official 8 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">2 min 15 s</td></tr><tr><td class="id">scikit-learn__scikit-learn-10297<br><span class="mini">get 1 min 25 s · index 8 s · locate 45 s · fix 18 s · official 5 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">2 min 44 s</td></tr><tr><td class="id">sphinx-doc__sphinx-10325<br><span class="mini">get 50 s · index 7 s · locate 50 s · fix 1 min 17 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">2</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">3 min 11 s</td></tr><tr><td class="id">sympy__sympy-24066<br><span class="mini">fix 33 s · official 6 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill ok'>fixed</span></td><td class="num">2</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">40 s</td></tr><tr><td class="id">pallets__flask-4045<br><span class="mini">fix 10 s · official 8 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">18 s</td></tr></tbody></table></div></section><section class="panel" id="t-astropy"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">astropy__astropy-12907<br><span class="mini">get 51 s · index 22 s · search 5 s · locate 46 s · fix 1 min 19 s · official 50 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill bad'>not fixed</span></td><td class="num">2</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">4 min 16 s</td></tr></tbody></table></div></section><section class="panel" id="t-django"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">django__django-10914<br><span class="mini">get 52 s · index 34 s · locate 47 s · fix 17 s · official 7 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">2 min 40 s</td></tr></tbody></table></div></section><section class="panel" id="t-flask"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">pallets__flask-4045<br><span class="mini">fix 10 s · official 8 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">18 s</td></tr></tbody></table></div></section><section class="panel" id="t-matplotlib"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">matplotlib__matplotlib-18869<br><span class="mini">get 2 min 28 s · index 15 s · run 13 s · locate 49 s · fix 47 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class="na">—</span></td><td class="num">0</td><td class="c"><span class="pill bad">no patch</span></td><td class="num">4 min 36 s</td></tr></tbody></table></div></section><section class="panel" id="t-pylint"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">pylint-dev__pylint-5859<br><span class="mini">get 46 s · locate 52 s · fix 16 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">2 min 03 s</td></tr></tbody></table></div></section><section class="panel" id="t-pytest"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">pytest-dev__pytest-11143<br><span class="mini">get 41 s · index 7 s · locate 53 s · fix 21 s · official 8 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">2 min 15 s</td></tr></tbody></table></div></section><section class="panel" id="t-requests"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">psf__requests-1963<br><span class="mini">get 40 s · locate 49 s · fix 2 min 12 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class="na">—</span></td><td class="num">0</td><td class="c"><span class="na">—</span></td><td class="num">3 min 43 s</td></tr></tbody></table></div></section><section class="panel" id="t-scikit-learn"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">scikit-learn__scikit-learn-10297<br><span class="mini">get 1 min 25 s · index 8 s · locate 45 s · fix 18 s · official 5 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">2 min 44 s</td></tr></tbody></table></div></section><section class="panel" id="t-sphinx"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">sphinx-doc__sphinx-10325<br><span class="mini">get 50 s · index 7 s · locate 50 s · fix 1 min 17 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">2</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">3 min 11 s</td></tr></tbody></table></div></section><section class="panel" id="t-sympy"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">sympy__sympy-24066<br><span class="mini">fix 33 s · official 6 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill ok'>fixed</span></td><td class="num">2</td><td class="c"><span class="pill ok">fixed</span></td><td class="num">40 s</td></tr></tbody></table></div></section><section class="panel" id="t-xarray"><div class="tw"><table style="min-width:860px"><thead><tr><th>Bug <span class=mini>(time per step)</span></th><th>Status</th><th>Self-test said</th><th>Checks</th><th>Official result</th><th>Time</th></tr></thead><tbody><tr><td class="id">pydata__xarray-3364<br><span class="mini">get 2 min 25 s · index 6 s · locate 43 s · fix 43 s · official 6 s</span></td><td><span class="chip done">✓ done</span></td><td class="c"><span class='pill '>can&#x27;t tell</span></td><td class="num">1</td><td class="c"><span class="pill bad">not fixed</span></td><td class="num">4 min 10 s</td></tr></tbody></table></div></section>
+<h2>Problems</h2><p class="q">None so far.</p>
+<div class="card"><h2>What the words mean</h2><dl class="legend">
+<dt>Self-test said</dt><dd>The fixer's own check of its last change: <b>fixed</b>, <b>partly fixed</b>, <b>not fixed</b>, or <b>can't tell</b> (nothing in the bug report can show whether the fix works).</dd>
+<dt>Official result</dt><dd>The project's real hidden tests, run in the official environment: the final judge.</dd>
+<dt>Wrong hand-in</dt><dd>The self-test said fixed, but the official tests disagree.</dd>
+<dt>Checks</dt><dd>How many times the fixer tested its change.</dd></dl></div>
+</main><aside class="side"><h2>Log</h2><p class="hint">Newest first · one block per step, with its start time and how long it took</p><div class="daysep">2026-11-28</div><div class="lg "><div class="hd"><span class="tm">16:00:34</span><span class="what">Official grading</span><span class="dur"></span><span class="bug">pallets__flask-4045</span></div><pre>… 2 earlier lines
+ &quot;instances&quot;: 10,
+ &quot;resolved&quot;: 4,
+ &quot;resolved_rate&quot;: 0.4,
+ &quot;applied&quot;: 9,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 1,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 1,
+ &quot;resolved_when_verified&quot;: 1,
+ &quot;resolved_when_not_verified&quot;: 3
+}
+=== done</pre></div><div class="lg "><div class="hd"><span class="tm">16:00:24</span><span class="what">Fix</span><span class="dur">10 s</span><span class="bug">pallets__flask-4045</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+pallets__flask-4045:
+  profile=slm14 mode=tools targets=[&#x27;src/flask/blueprints.py:Blueprint.__init__&#x27;, &#x27;src/flask/blueprints.py:Blueprint&#x27;] statements=0 tests=49
+  plan: 1 step(s): Blueprint: Add a validation check in the `__init__` method to raise a `ValueError` if the `name` parameter contains a dot (`.`). This ensures that blueprint names cannot contain dots, aligning with the requirement that dots are significant for nested blueprints.
+  verdict4: 0 judging bug line(s), excluded none
+  check 0 (turn 3): fixed=0 expected=0 gone=0 same_error=0 broke=0 regressions=0/49
+    verdict: inconclusive
+pallets__flask-4045: patched verified=False best=0 9s calls=6 diff_lines=12</pre></div><div class="lg "><div class="hd"><span class="tm">16:00:24</span><span class="what">Locate the bug</span><span class="dur">0 s</span><span class="bug">pallets__flask-4045</span></div></div><div class="lg "><div class="hd"><span class="tm">16:00:24</span><span class="what">Search code</span><span class="dur">0 s</span><span class="bug">pallets__flask-4045</span></div></div><div class="lg "><div class="hd"><span class="tm">16:00:24</span><span class="what">Run the report</span><span class="dur">0 s</span><span class="bug">pallets__flask-4045</span></div></div><div class="lg "><div class="hd"><span class="tm">16:00:24</span><span class="what">Index code</span><span class="dur">0 s</span><span class="bug">pallets__flask-4045</span></div></div><div class="lg "><div class="hd"><span class="tm">16:00:24</span><span class="what">New bug</span><span class="dur">0 s</span><span class="bug">pallets__flask-4045</span></div></div><div class="lg "><div class="hd"><span class="tm">16:00:18</span><span class="what">Official grading</span><span class="dur">6 s</span><span class="bug">sympy__sympy-24066</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 9,
+ &quot;resolved&quot;: 4,
+ &quot;resolved_rate&quot;: 0.4444,
+ &quot;applied&quot;: 8,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 1,
+ &quot;resolved_when_verified&quot;: 1,
+ &quot;resolved_when_not_verified&quot;: 3
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:59:45</span><span class="what">Fix</span><span class="dur">33 s</span><span class="bug">sympy__sympy-24066</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+sympy__sympy-24066:
+  profile=slm14 mode=tools targets=[&#x27;sympy/physics/units/unitsystem.py:UnitSystem._collect_factor_and_dimension&#x27;, &#x27;sympy/physics/units/unitsystem.py:UnitSystem&#x27;] statements=8 tests=8
+  line hints: [(&#x27;UnitSystem._collect_factor_and_dimension&#x27;, [156, 157, 158, 159, 160, 161])]
+  plan: 3 step(s): UnitSystem: In the `_collect_factor_and_dimension` method, modify the handling of `Function` instances to check if the function is a transcendental function (e.g., `exp`, `sin`, `cos`, `log`) and if the argument is dimensionless. If so, return a dimension of `Dimension(1)` (dimensionless). | UnitSys
+  verdict4: 2 judging bug line(s), excluded none
+  check 0 (turn 3): fixed=0 expected=0 gone=0 same_error=0 broke=0 regressions=0/8
+    verdict: not_fixed
+  check 1 (turn 6): fixed=2 expected=0 gone=0 same_error=0 broke=0 regressions=0/8
+    verdict: confirmed
+sympy__sympy-24066: patched verified=True best=1 33s calls=8 diff_lines=25</pre></div><div class="lg "><div class="hd"><span class="tm">15:59:45</span><span class="what">Locate the bug</span><span class="dur">0 s</span><span class="bug">sympy__sympy-24066</span></div></div><div class="lg "><div class="hd"><span class="tm">15:59:44</span><span class="what">Search code</span><span class="dur">1 s</span><span class="bug">sympy__sympy-24066</span></div></div><div class="lg "><div class="hd"><span class="tm">15:59:44</span><span class="what">Run the report</span><span class="dur">0 s</span><span class="bug">sympy__sympy-24066</span></div></div><div class="lg "><div class="hd"><span class="tm">15:59:44</span><span class="what">Index code</span><span class="dur">0 s</span><span class="bug">sympy__sympy-24066</span></div></div><div class="lg "><div class="hd"><span class="tm">15:59:44</span><span class="what">New bug</span><span class="dur">0 s</span><span class="bug">sympy__sympy-24066</span></div></div><div class="lg "><div class="hd"><span class="tm">15:59:40</span><span class="what">Official grading</span><span class="dur">4 s</span><span class="bug">sphinx-doc__sphinx-10325</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 8,
+ &quot;resolved&quot;: 3,
+ &quot;resolved_rate&quot;: 0.375,
+ &quot;applied&quot;: 7,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 0,
+ &quot;resolved_when_verified&quot;: 0,
+ &quot;resolved_when_not_verified&quot;: 3
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:58:23</span><span class="what">Fix</span><span class="dur">1 min 17 s</span><span class="bug">sphinx-doc__sphinx-10325</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+sphinx-doc__sphinx-10325:
+  profile=slm14 mode=tools targets=[&#x27;sphinx/ext/autodoc/__init__.py:Documenter.filter_members.is_filtered_inherited_member&#x27;, &#x27;sphinx/ext/autodoc/__init__.py:Documenter.filter_members&#x27;, &#x27;sphinx/ext/autodoc/__init__.py:Documenter&#x27;] statements=0 tests=70
+  plan: 4 step(s): sort_members: Rename the function to &#x27;sort_members&#x27; to correct the typo in the function name. | Documenter: Add a new method called &#x27;split_inherited_members&#x27; that takes a string of comma-separated class names and returns a list of class names. This method will be used to process the &#x27;inherited_membe
+  verdict4: 0 judging bug line(s), excluded none
+  check 0 (turn 3): fixed=0 expected=0 gone=0 same_error=0 broke=0 regressions=25/70
+    verdict: inconclusive
+  check 1 (turn 15): fixed=0 expected=0 gone=0 same_error=0 broke=0 regressions=25/70
+    verdict: inconclusive
+sphinx-doc__sphinx-10325: patched verified=False best=0 77s calls=18 diff_lines=12</pre></div><div class="lg "><div class="hd"><span class="tm">15:57:33</span><span class="what">Locate the bug</span><span class="dur">50 s</span><span class="bug">sphinx-doc__sphinx-10325</span></div><pre>sphinx-doc__sphinx-10325: ok 50s primary=sphinx/ext/autodoc/__init__.py:Documenter.filter_members.is_filtered_inherited_member (model) methods=[&#x27;sphinx.ext.autodoc.Documenter.filter_members&#x27;, &#x27;sphinx.ext.autodoc.Documenter.filter_members.is_filtered_inherited_member&#x27;] calls=19 tokens in/out=40425/2863</pre></div><div class="lg "><div class="hd"><span class="tm">15:57:30</span><span class="what">Search code</span><span class="dur">3 s</span><span class="bug">sphinx-doc__sphinx-10325</span></div><pre>sphinx-doc__sphinx-10325: 2.4s new-embeddings 300 top3 [&#x27;sphinx/ext/autodoc/__init__.py:ClassDocumenter&#x27;, &#x27;sphinx/ext/autodoc/__init__.py:Documenter.filter_members&#x27;, &#x27;sphinx/ext/autodoc/__init__.py:Documenter.filter_members.is_filtered_inherited_member&#x27;]</pre></div><div class="lg "><div class="hd"><span class="tm">15:57:30</span><span class="what">Run the report</span><span class="dur">0 s</span><span class="bug">sphinx-doc__sphinx-10325</span></div><pre>sphinx-doc__sphinx-10325: no_code 0.0s statements=0 ok=None executed=0 new=0 frames=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:57:23</span><span class="what">Index code</span><span class="dur">7 s</span><span class="bug">sphinx-doc__sphinx-10325</span></div><pre>workspaces/sphinx-doc__sphinx-10325/repository_index.json: 550 files, 1039 classes, 3925 methods, 2202 functions, 48244 relationships, 1204 tests, 1 parse errors (7.0s, 10.4 MB)</pre></div><div class="lg "><div class="hd"><span class="tm">15:56:33</span><span class="what">New bug</span><span class="dur">50 s</span><span class="bug">sphinx-doc__sphinx-10325</span></div><pre>docker.io/swebench/sweb.eval.x86_64.sphinx-doc_1776_sphinx-10325:latest</pre></div><div class="lg "><div class="hd"><span class="tm">15:56:28</span><span class="what">Official grading</span><span class="dur">5 s</span><span class="bug">scikit-learn__scikit-learn-10297</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 7,
+ &quot;resolved&quot;: 2,
+ &quot;resolved_rate&quot;: 0.2857,
+ &quot;applied&quot;: 6,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 0,
+ &quot;resolved_when_verified&quot;: 0,
+ &quot;resolved_when_not_verified&quot;: 2
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:56:10</span><span class="what">Fix</span><span class="dur">18 s</span><span class="bug">scikit-learn__scikit-learn-10297</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+scikit-learn__scikit-learn-10297:
+  profile=slm14 mode=tools targets=[&#x27;sklearn/linear_model/ridge.py:RidgeClassifierCV.__init__&#x27;, &#x27;sklearn/linear_model/ridge.py:RidgeClassifierCV&#x27;] statements=3 tests=29
+  plan: 3 step(s): RidgeClassifierCV: Add &#x27;store_cv_values&#x27; as a parameter to the __init__ method of RidgeClassifierCV in sklearn/linear_model/ridge.py. This is necessary because the documentation and user expectations indicate that this parameter should be available, even though it is currently missing. | RidgeClassi
+  verdict4: 0 judging bug line(s), excluded {0: &#x27;unreached&#x27;, 1: &#x27;unreached&#x27;, 2: &#x27;unreached&#x27;}
+  check 0 (turn 3): fixed=0 expected=0 gone=0 same_error=3 broke=0 regressions=0/29
+    verdict: inconclusive
+scikit-learn__scikit-learn-10297: patched verified=False best=0 18s calls=6 diff_lines=18</pre></div><div class="lg "><div class="hd"><span class="tm">15:55:25</span><span class="what">Locate the bug</span><span class="dur">45 s</span><span class="bug">scikit-learn__scikit-learn-10297</span></div><pre>scikit-learn__scikit-learn-10297: ok 45s primary=sklearn/linear_model/ridge.py:RidgeClassifierCV.__init__ (model) methods=[&#x27;sklearn.linear_model.ridge.RidgeClassifierCV.__init__&#x27;] calls=16 tokens in/out=31773/2524</pre></div><div class="lg "><div class="hd"><span class="tm">15:55:23</span><span class="what">Search code</span><span class="dur">2 s</span><span class="bug">scikit-learn__scikit-learn-10297</span></div><pre>scikit-learn__scikit-learn-10297: 2.3s new-embeddings 214 top3 [&#x27;sklearn/linear_model/ridge.py:RidgeClassifierCV&#x27;, &#x27;sklearn/linear_model/ridge.py:RidgeClassifierCV.__init__&#x27;, &#x27;sklearn/linear_model/ridge.py:_RidgeGCV.__init__&#x27;]</pre></div><div class="lg "><div class="hd"><span class="tm">15:55:22</span><span class="what">Run the report</span><span class="dur">1 s</span><span class="bug">scikit-learn__scikit-learn-10297</span></div><pre>scikit-learn__scikit-learn-10297: ran 0.4s statements=3 ok=0 executed=0 new=0 frames=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:55:14</span><span class="what">Index code</span><span class="dur">8 s</span><span class="bug">scikit-learn__scikit-learn-10297</span></div><pre>workspaces/scikit-learn__scikit-learn-10297/repository_index.json: 684 files, 620 classes, 2345 methods, 4071 functions, 92826 relationships, 2552 tests, 0 parse errors (7.6s, 20.0 MB)</pre></div><div class="lg "><div class="hd"><span class="tm">15:53:49</span><span class="what">New bug</span><span class="dur">1 min 25 s</span><span class="bug">scikit-learn__scikit-learn-10297</span></div><pre>docker.io/swebench/sweb.eval.x86_64.scikit-learn_1776_scikit-learn-10297:latest</pre></div><div class="lg "><div class="hd"><span class="tm">15:53:40</span><span class="what">Official grading</span><span class="dur">9 s</span><span class="bug">pytest-dev__pytest-11143</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 6,
+ &quot;resolved&quot;: 1,
+ &quot;resolved_rate&quot;: 0.1667,
+ &quot;applied&quot;: 5,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 0,
+ &quot;resolved_when_verified&quot;: 0,
+ &quot;resolved_when_not_verified&quot;: 1
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:53:19</span><span class="what">Fix</span><span class="dur">21 s</span><span class="bug">pytest-dev__pytest-11143</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+pytest-dev__pytest-11143:
+  profile=slm14 mode=tools targets=[&#x27;src/_pytest/assertion/rewrite.py:AssertionRewriter.is_rewrite_disabled&#x27;, &#x27;src/_pytest/assertion/rewrite.py:AssertionRewriter.run&#x27;, &#x27;src/_pytest/assertion/rewrite.py:AssertionRewriter&#x27;] statements=12 tests=0
+  plan: 3 step(s): AssertionRewriter: Add a new method _get_first_expression that checks if the first expression is a string, and returns it if so, or returns None if it is not a string. This ensures that the code handles non-string expressions gracefully. | AssertionRewriter: Modify the run method to call _get_first_
+  verdict4: 0 judging bug line(s), excluded none
+  check 0 (turn 6): fixed=0 expected=0 gone=0 same_error=0 broke=0 regressions=0/0
+    verdict: inconclusive
+pytest-dev__pytest-11143: patched verified=False best=0 21s calls=9 diff_lines=14</pre></div><div class="lg "><div class="hd"><span class="tm">15:52:26</span><span class="what">Locate the bug</span><span class="dur">53 s</span><span class="bug">pytest-dev__pytest-11143</span></div><pre>pytest-dev__pytest-11143: ok 53s primary=src/_pytest/assertion/rewrite.py:AssertionRewriter.is_rewrite_disabled (model) methods=[&#x27;src._pytest.assertion.rewrite.AssertionRewriter.is_rewrite_disabled&#x27;, &#x27;src._pytest.assertion.rewrite.AssertionRewriter.run&#x27;, &#x27;src._pytest.assertion.rewrite.AssertionRewriter._get_first_expression&#x27;] calls=18 tokens in/out=59705/2639</pre></div><div class="lg "><div class="hd"><span class="tm">15:52:23</span><span class="what">Search code</span><span class="dur">3 s</span><span class="bug">pytest-dev__pytest-11143</span></div><pre>pytest-dev__pytest-11143: 2.3s new-embeddings 300 top3 [&#x27;src/_pytest/assertion/rewrite.py:AssertionRewriter.run&#x27;, &#x27;src/_pytest/assertion/rewrite.py:AssertionRewriter.is_rewrite_disabled&#x27;, &#x27;src/_pytest/assertion/rewrite.py:AssertionRewritingHook.exec_module&#x27;]</pre></div><div class="lg "><div class="hd"><span class="tm">15:52:22</span><span class="what">Run the report</span><span class="dur">1 s</span><span class="bug">pytest-dev__pytest-11143</span></div><pre>pytest-dev__pytest-11143: ran 0.7s statements=12 ok=0 executed=0 new=0 frames=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:52:15</span><span class="what">Index code</span><span class="dur">7 s</span><span class="bug">pytest-dev__pytest-11143</span></div><pre>workspaces/pytest-dev__pytest-11143/repository_index.json: 249 files, 648 classes, 3225 methods, 1953 functions, 29683 relationships, 2671 tests, 0 parse errors (6.6s, 7.3 MB)</pre></div><div class="lg "><div class="hd"><span class="tm">15:51:34</span><span class="what">New bug</span><span class="dur">41 s</span><span class="bug">pytest-dev__pytest-11143</span></div><pre>docker.io/swebench/sweb.eval.x86_64.pytest-dev_1776_pytest-11143:latest</pre></div><div class="lg "><div class="hd"><span class="tm">15:51:30</span><span class="what">Official grading</span><span class="dur">4 s</span><span class="bug">pylint-dev__pylint-5859</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 5,
+ &quot;resolved&quot;: 0,
+ &quot;resolved_rate&quot;: 0.0,
+ &quot;applied&quot;: 4,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 0,
+ &quot;resolved_when_verified&quot;: 0,
+ &quot;resolved_when_not_verified&quot;: 0
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:51:14</span><span class="what">Fix</span><span class="dur">16 s</span><span class="bug">pylint-dev__pylint-5859</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+pylint-dev__pylint-5859:
+  profile=slm14 mode=tools targets=[&#x27;pylint/checkers/misc.py:EncodingChecker.open&#x27;, &#x27;pylint/checkers/misc.py:EncodingChecker&#x27;, &#x27;pylint/checkers/misc.py:EncodingChecker.process_tokens&#x27;] statements=2 tests=0
+  plan: 3 step(s): EncodingChecker: Modify the regex construction in `open()` to allow note tags that are entirely punctuation by removing `re.escape(note)` and using a regex that matches any non-whitespace character sequence, ensuring that punctuation-only tags are included. | EncodingChecker: Update the regex patter
+  verdict4: 0 judging bug line(s), excluded none
+  check 0 (turn 5): fixed=0 expected=0 gone=0 same_error=0 broke=0 regressions=0/0
+    verdict: inconclusive
+pylint-dev__pylint-5859: patched verified=False best=0 17s calls=8 diff_lines=12</pre></div><div class="lg "><div class="hd"><span class="tm">15:50:22</span><span class="what">Locate the bug</span><span class="dur">52 s</span><span class="bug">pylint-dev__pylint-5859</span></div><pre>pylint-dev__pylint-5859: ok 51s primary=pylint/checkers/misc.py:EncodingChecker.process_tokens (model) methods=[&#x27;pylint.checkers.misc.EncodingChecker.open&#x27;, &#x27;pylint.checkers.misc.EncodingChecker.process_tokens&#x27;] calls=18 tokens in/out=33429/2982</pre></div><div class="lg "><div class="hd"><span class="tm">15:50:20</span><span class="what">Search code</span><span class="dur">2 s</span><span class="bug">pylint-dev__pylint-5859</span></div><pre>pylint-dev__pylint-5859: 1.8s new-embeddings 200 top3 [&#x27;pylint/checkers/misc.py:EncodingChecker&#x27;, &#x27;pylint/checkers/misc.py:EncodingChecker.process_tokens&#x27;, &#x27;pylint/checkers/misc.py:EncodingChecker.open&#x27;]</pre></div><div class="lg "><div class="hd"><span class="tm">15:50:20</span><span class="what">Run the report</span><span class="dur">0 s</span><span class="bug">pylint-dev__pylint-5859</span></div><pre>pylint-dev__pylint-5859: ran 0.8s statements=2 ok=1 executed=0 new=0 frames=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:50:17</span><span class="what">Index code</span><span class="dur">3 s</span><span class="bug">pylint-dev__pylint-5859</span></div><pre>workspaces/pylint-dev__pylint-5859/repository_index.json: 1093 files, 1697 classes, 2908 methods, 2194 functions, 24415 relationships, 712 tests, 12 parse errors (2.8s, 7.2 MB)</pre></div><div class="lg "><div class="hd"><span class="tm">15:49:31</span><span class="what">New bug</span><span class="dur">46 s</span><span class="bug">pylint-dev__pylint-5859</span></div><pre>docker.io/swebench/sweb.eval.x86_64.pylint-dev_1776_pylint-5859:latest</pre></div><div class="lg "><div class="hd"><span class="tm">15:49:23</span><span class="what">Official grading</span><span class="dur">8 s</span><span class="bug">pydata__xarray-3364</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 4,
+ &quot;resolved&quot;: 0,
+ &quot;resolved_rate&quot;: 0.0,
+ &quot;applied&quot;: 3,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 0,
+ &quot;resolved_when_verified&quot;: 0,
+ &quot;resolved_when_not_verified&quot;: 0
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:48:40</span><span class="what">Fix</span><span class="dur">43 s</span><span class="bug">pydata__xarray-3364</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+pydata__xarray-3364:
+  profile=slm14 mode=tools targets=[&#x27;xarray/core/concat.py:_dataset_concat&#x27;] statements=1 tests=0
+  plan: 4 step(s): _dataset_concat: Remove the check that raises ValueError if &#x27;absent_merge_vars&#x27; exist, and instead allow variables to be missing in some datasets, filling them with NaN during the merge process. | _dataset_concat: Modify the &#x27;to_merge&#x27; logic to collect variables from all datasets, and fill missing v
+  verdict4: 0 judging bug line(s), excluded none
+  check 0 (turn 7): fixed=0 expected=0 gone=0 same_error=0 broke=0 regressions=0/0
+    verdict: inconclusive
+pydata__xarray-3364: patched verified=False best=0 42s calls=10 diff_lines=36</pre></div><div class="lg "><div class="hd"><span class="tm">15:47:57</span><span class="what">Locate the bug</span><span class="dur">43 s</span><span class="bug">pydata__xarray-3364</span></div><pre>pydata__xarray-3364: ok 43s primary=xarray/core/concat.py:_dataset_concat (model) methods=[&#x27;xarray.core.concat._dataset_concat&#x27;] calls=16 tokens in/out=26625/2085</pre></div><div class="lg "><div class="hd"><span class="tm">15:47:55</span><span class="what">Search code</span><span class="dur">2 s</span><span class="bug">pydata__xarray-3364</span></div><pre>pydata__xarray-3364: 2.2s new-embeddings 300 top3 [&#x27;xarray/core/concat.py:concat&#x27;, &#x27;xarray/core/variable.py:concat&#x27;, &#x27;xarray/core/variable.py:Variable.concat&#x27;]</pre></div><div class="lg "><div class="hd"><span class="tm">15:47:52</span><span class="what">Run the report</span><span class="dur">3 s</span><span class="bug">pydata__xarray-3364</span></div><pre>pydata__xarray-3364: ran 2.9s statements=1 ok=0 executed=0 new=0 frames=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:47:46</span><span class="what">Index code</span><span class="dur">6 s</span><span class="bug">pydata__xarray-3364</span></div><pre>workspaces/pydata__xarray-3364/repository_index.json: 139 files, 310 classes, 2509 methods, 1402 functions, 23322 relationships, 1591 tests, 0 parse errors (5.6s, 5.4 MB)</pre></div><div class="lg "><div class="hd"><span class="tm">15:45:21</span><span class="what">New bug</span><span class="dur">2 min 25 s</span><span class="bug">pydata__xarray-3364</span></div><pre>docker.io/swebench/sweb.eval.x86_64.pydata_1776_xarray-3364:latest</pre></div><div class="lg "><div class="hd"><span class="tm">15:45:20</span><span class="what">Official grading</span><span class="dur">1 s</span><span class="bug">psf__requests-1963</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 3,
+ &quot;resolved&quot;: 0,
+ &quot;resolved_rate&quot;: 0.0,
+ &quot;applied&quot;: 2,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 0,
+ &quot;resolved_when_verified&quot;: 0,
+ &quot;resolved_when_not_verified&quot;: 0
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:43:08</span><span class="what">Fix</span><span class="dur">2 min 12 s</span><span class="bug">psf__requests-1963</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+psf__requests-1963:
+  profile=slm14 mode=tools targets=[&#x27;requests/sessions.py:SessionRedirectMixin.resolve_redirects&#x27;, &#x27;requests/models.py:PreparedRequest.copy&#x27;, &#x27;requests/sessions.py:SessionRedirectMixin&#x27;, &#x27;requests/models.py:PreparedRequest&#x27;] statements=0 tests=0
+  plan: 4 step(s): SessionRedirectMixin: In `resolve_redirects`, instead of copying the original request object (`req.copy()`), create a new `PreparedRequest` object and set its method and other attributes based on the redirect status code. This ensures that the HTTP method is updated correctly for each redirect, rath
+  verdict4: 0 judging bug line(s), excluded none
+psf__requests-1963: no_patch verified=False best=None 132s calls=19 diff_lines=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:42:19</span><span class="what">Locate the bug</span><span class="dur">49 s</span><span class="bug">psf__requests-1963</span></div><pre>psf__requests-1963: ok 48s primary=requests/sessions.py:SessionRedirectMixin.resolve_redirects (model) methods=[&#x27;requests.sessions.SessionRedirectMixin.resolve_redirects&#x27;, &#x27;requests.models.PreparedRequest.copy&#x27;] calls=18 tokens in/out=30640/2761</pre></div><div class="lg "><div class="hd"><span class="tm">15:42:18</span><span class="what">Search code</span><span class="dur">1 s</span><span class="bug">psf__requests-1963</span></div><pre>psf__requests-1963: 0.9s new-embeddings 197 top3 [&#x27;requests/sessions.py:SessionRedirectMixin.resolve_redirects&#x27;, &#x27;requests/sessions.py:Session&#x27;, &#x27;requests/sessions.py:SessionRedirectMixin&#x27;]</pre></div><div class="lg "><div class="hd"><span class="tm">15:42:18</span><span class="what">Run the report</span><span class="dur">0 s</span><span class="bug">psf__requests-1963</span></div><pre>psf__requests-1963: no_code 0.0s statements=0 ok=None executed=0 new=0 frames=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:42:18</span><span class="what">Index code</span><span class="dur">0 s</span><span class="bug">psf__requests-1963</span></div><pre>workspaces/psf__requests-1963/repository_index.json: 76 files, 118 classes, 502 methods, 110 functions, 3062 relationships, 120 tests, 0 parse errors (0.6s, 0.8 MB)</pre></div><div class="lg "><div class="hd"><span class="tm">15:41:38</span><span class="what">New bug</span><span class="dur">40 s</span><span class="bug">psf__requests-1963</span></div><pre>docker.io/swebench/sweb.eval.x86_64.psf_1776_requests-1963:latest</pre></div><div class="lg "><div class="hd"><span class="tm">15:41:36</span><span class="what">Official grading</span><span class="dur">2 s</span><span class="bug">matplotlib__matplotlib-18869</span></div><pre>… 1 earlier lines
+{
+ &quot;instances&quot;: 3,
+ &quot;resolved&quot;: 0,
+ &quot;resolved_rate&quot;: 0.0,
+ &quot;applied&quot;: 2,
+ &quot;empty&quot;: 1,
+ &quot;layer3_found&quot;: 0,
+ &quot;resolved_when_layer3_found&quot;: 0,
+ &quot;verified&quot;: 0,
+ &quot;resolved_when_verified&quot;: 0,
+ &quot;resolved_when_not_verified&quot;: 0
+}</pre></div><div class="lg "><div class="hd"><span class="tm">15:40:49</span><span class="what">Fix</span><span class="dur">47 s</span><span class="bug">matplotlib__matplotlib-18869</span></div><pre>profile slm14: Profile(name=&#x27;slm14&#x27;, max_params_b=20, num_ctx=16384, num_gpu=99, max_attempts=5, plan=True, build_on_best=True, atomic=True, report_chars=4000, diagnosis_chars=2000, code_chars=14000, full_class_chars=6000, answer_tokens=4000, retry_temperature=0.5, edit_mode=&#x27;tools&#x27;, tool_steps=18, fix_rules=False, candidates=1, alt_locations=2, line_hints=True, repro=False, enforce=True, verdict4=True)
+matplotlib__matplotlib-18869:
+  profile=slm14 mode=tools targets=[&#x27;lib/matplotlib/__init__.py:__getattr__&#x27;] statements=1 tests=0
+  plan: 2 step(s): __getattr__: Add a condition to check if the attribute name is &#x27;version_info&#x27;, and if so, return the version_info tuple computed from __version__ using distutils.version.LooseVersion. | __getattr__: Import distutils.version.LooseVersion at the top of the file to use it for generating the version_inf
+  verdict4: 0 judging bug line(s), excluded none
+matplotlib__matplotlib-18869: no_patch verified=False best=None 47s calls=19 diff_lines=0</pre></div><div class="lg "><div class="hd"><span class="tm">15:40:00</span><span class="what">Locate the bug</span><span class="dur">49 s</span><span class="bug">matplotlib__matplotlib-18869</span></div><pre>matplotlib__matplotlib-18869: ok 48s primary=lib/matplotlib/__init__.py:__getattr__ (model) methods=[&#x27;lib.matplotlib.__getattr__&#x27;] calls=18 tokens in/out=33380/2683</pre></div><div class="lg "><div class="hd"><span class="tm">15:39:58</span><span class="what">Search code</span><span class="dur">2 s</span><span class="bug">matplotlib__matplotlib-18869</span></div><pre>matplotlib__matplotlib-18869: 2.3s new-embeddings 300 top3 [&#x27;lib/matplotlib/__init__.py:_get_executable_info&#x27;, &#x27;lib/matplotlib/__init__.py:__getattr__&#x27;, &#x27;lib/matplotlib/__init__.py:_get_executable_info.impl&#x27;]</pre></div></aside></div>
+</div><script>
+(function(){
+  var SS={get:function(k){try{return sessionStorage.getItem(k)}catch(e){return null}},
+          set:function(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+  var lock=document.getElementById('lock'),lp=document.getElementById('lock-p'),le=document.getElementById('lock-e');
+  function setLock(on){document.body.classList.toggle('locked',on);
+    var w=document.querySelector('.wrap');if(w){if(on)w.setAttribute('inert','');else w.removeAttribute('inert');}
+    SS.set('autose.unlocked',on?'0':'1');if(on&&lp){lp.value='';le.textContent='';setTimeout(function(){lp.focus()},50);}}
+  setLock(SS.get('autose.unlocked')!=='1');
+  document.getElementById('lock-f').addEventListener('submit',function(e){e.preventDefault();
+    if(lp.value==='xxx'){setLock(false);}
+    else{le.textContent='Wrong password.';lp.value='';var n=lock.firstElementChild;n.classList.remove('shake');void n.offsetWidth;n.classList.add('shake');}});
+  document.getElementById('relock').addEventListener('click',function(){setLock(true)});
+  var S={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},
+         set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  // keep the screen awake while this page is open (asked again after each refresh and when the tab comes back)
+  var wl=null;function wake(){if(!('wakeLock' in navigator)||document.visibilityState!=='visible')return;
+    navigator.wakeLock.request('screen').then(function(l){wl=l;}).catch(function(){});}
+  wake();document.addEventListener('visibilitychange',wake);
+  // tabs
+  var tabs=[].slice.call(document.querySelectorAll('.tab'));
+  function show(id){tabs.forEach(function(t){var on=t.dataset.p===id;t.setAttribute('aria-selected',on);
+    document.getElementById(t.dataset.p).hidden=!on;});S.set('autose.tab',id);}
+  tabs.forEach(function(t){t.addEventListener('click',function(){show(t.dataset.p)});});
+  [].slice.call(document.querySelectorAll('.goto')).forEach(function(b){b.addEventListener('click',function(){
+    show(b.dataset.tab);var p=document.getElementById(b.dataset.tab);if(p)p.scrollIntoView({block:'start'});});});
+  var want=S.get('autose.tab');
+  show(want&&document.getElementById(want)?want:(document.body.dataset.active||tabs[0].dataset.p));
+  var ls=null;function toBottom(){if(ls)ls.scrollTop=ls.scrollHeight;}
+  // logs: one tab per log, sections remember open/closed, the view stays at the bottom unless scrolled up
+  var lt=[].slice.call(document.querySelectorAll('.lgt'));
+  function showLog(id){lt.forEach(function(b){var on=b.dataset.l===id;b.setAttribute('aria-selected',on);
+    document.getElementById(b.dataset.l).hidden=!on;});S.set('autose.log',id);}
+  lt.forEach(function(b){b.addEventListener('click',function(){showLog(b.dataset.l);toBottom();});});
+  if(lt.length){var wl=S.get('autose.log');showLog(wl&&document.getElementById(wl)?wl:lt[0].dataset.l);}
+  var opened={};try{opened=JSON.parse(S.get('autose.logopen')||'{}')}catch(e){}
+  [].slice.call(document.querySelectorAll('details.ls')).forEach(function(d){
+    if(d.dataset.id in opened)d.open=opened[d.dataset.id];
+    d.addEventListener('toggle',function(){opened[d.dataset.id]=d.open;S.set('autose.logopen',JSON.stringify(opened));});});
+  // the log box always opens at the bottom (newest lines)
+  ls=document.querySelector('.lscroll');
+  toBottom();window.addEventListener('load',toBottom);
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(toBottom);
+  // scroll position survives the refresh
+  var y=+S.get('autose.y')||0; if(y) window.scrollTo(0,y);
+  // refresh every 10 s while the run is going 
+  if(document.body.dataset.live==='1'){
+    setInterval(function(){if(lp&&lp.value)return;S.set('autose.y',window.scrollY);location.reload();},10000);
+  }
+})();
+</script>
+<script>(function(){var el=document.getElementById('cd');if(!el)return;var n=10;
+setInterval(function(){n=Math.max(0,n-1);el.textContent='next refresh in '+n+' s';
+if(n===0)setTimeout(function(){location.reload();},1500);},1000);})();</script></body></html>

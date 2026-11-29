@@ -1,0 +1,21 @@
+diff --git a/django/db/migrations/autodetector.py b/django/db/migrations/autodetector.py
+--- a/django/db/migrations/autodetector.py
++++ b/django/db/migrations/autodetector.py
+@@ -1199,6 +1199,17 @@
+                 # Make sure it comes second if we're adding
+                 # (removal dependency is part of RemoveField)
+                 dependencies = []
++                # Check for AddIndex operations that reference '_order' field
++                for operation in self.operations:
++                    if isinstance(operation, operations.AddIndex):
++                        fields = operation.index.fields
++                        if "_order" in fields:
++                            dependencies.append((
++                                app_label,
++                                model_name,
++                                "_order",
++                                True,
++                            ))
+                 if new_model_state.options.get("order_with_respect_to"):
+                     dependencies.append((
+                         app_label,

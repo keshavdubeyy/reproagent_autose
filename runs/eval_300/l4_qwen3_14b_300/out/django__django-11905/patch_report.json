@@ -1,0 +1,243 @@
+{
+ "instance_id": "django__django-11905",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-11905/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/models/fields/__init__.py:BooleanField.to_python",
+  "django/db/models/sql/query.py:Query.promote_joins",
+  "django/db/models/fields/__init__.py:BooleanField"
+ ],
+ "paged_in": [],
+ "plan": [
+  "BooleanField: In the `to_python` method, add a check at the beginning of the function to ensure that the input value is a boolean. If it is not, raise a `ValueError` with a message indicating that only boolean values are allowed for the `__isnull` lookup.",
+  "BooleanField: Modify the existing validation logic in `to_python` to ensure that non-boolean values (e.g., strings like 'True', numeric values like 1 or 0) are not silently converted to boolean values. Instead, raise a `ValueError` if the value is not strictly `True` or `False`."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "to_python",
+    "observed": "The `to_python` method allows non-boolean values (e.g., strings like 'True', numeric values like 1 or 0) to be silently converted to boolean values. This leads to unexpected behavior when using the `__isnull` lookup, as it accepts non-boolean values without raising an error, violating the intended design that only True or False should be allowed.",
+    "expected": "The `to_python` method should only accept boolean values (True or False). When a non-boolean value is provided, a ValueError should be raised indicating that only boolean values are allowed.",
+    "cause": "The lines `if value in ('t', 'True', '1'):` and `if value in ('f', 'False', '0'):` allow non-boolean values to be silently converted to boolean values. This is the root cause of the issue as it violates the intended design that only True or False should be allowed for the `__isnull` lookup.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 1,
+  "large_edits_justified": [
+   {
+    "function": "to_python",
+    "changed": 9,
+    "of": 15,
+    "justification": "The cause requires that non-boolean values are not silently converted to boolean values. This change ensures that only boolean values are accepted, and raises an error for non-boolean values, which is necessary to fix the issue."
+   }
+  ],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 6,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3104,
+    "output_tokens": 21,
+    "seconds": 1.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "to_python"
+      },
+      "result": "django/db/models/fields/__init__.py:BooleanField.to_python (lines 933-947):\n    def to_python(self, value):\n        if self.null and value in self.empty_values:\n            return None\n        if value in (True, False):\n            # 1/0 are equal to True/False. bool() converts former to latter.\n            return bool(value)\n        if value in ('t', 'True', '1'):\n            return True\n        if value in ('f', 'False', '0'):\n            return False\n        raise exceptions.ValidationError(\n            self.error_messages['invalid_nullable' if self.null else 'invalid'],\n            code='invalid',\n            params={'value': value},\n        )",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3285,
+    "output_tokens": 222,
+    "seconds": 3.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "to_python",
+       "observed": "The `to_python` method allows non-boolean values (e.g., strings like 'True', numeric values like 1 or 0) to be silently converted to boolean values. This leads to unexpected behavior when using the `__isnull` lookup, as it accepts non-boolean values without raising an error, violating the intended design that only True or False should be allowed.",
+       "expected": "The `to_python` method should only accept boolean values (True or False). When a non-boolean value is provided, a ValueError should be raised indicating that only boolean values are allowed.",
+       "cause": "The lines `if value in ('t', 'True', '1'):` and `if value in ('f', 'False', '0'):` allow non-boolean values to be silently converted to boolean values. This is the root cause of the issue as it violates the intended design that only True or False should be allowed for the `__isnull` lookup."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3533,
+    "output_tokens": 114,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "to_python",
+       "old": "        if value in ('t', 'True', '1'):\n            return True\n        if value in ('f', 'False', '0'):\n            return False",
+       "new": "        if not isinstance(value, bool):\n            raise exceptions.ValidationError(\n                self.error_messages['invalid_nullable' if self.null else 'invalid'],\n                code='invalid',\n                params={'value': value},\n            )"
+      },
+      "result": "Error: nothing was changed. This edit changes 9 of the 15 lines of to_python,\nmore than the cause you stated seems to need:\n  The lines `if value in ('t', 'True', '1'):` and `if value in ('f', 'False', '0'):` allow non-boolean values to be silently converted to boolean values. This is the root cause of the issue as it violates the intended design that only True or False should be allowed for the `__isnull` lookup.\nMake a smaller change that removes that cause, or repeat this edit with `justification` saying why\nthe cause needs this much of the function changed.",
+      "code_changed": false,
+      "outcome": "edit_refused_large"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3795,
+    "output_tokens": 160,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "to_python",
+       "new": "        if not isinstance(value, bool):\n            raise exceptions.ValidationError(\n                self.error_messages['invalid_nullable' if self.null else 'invalid'],\n                code='invalid',\n                params={'value': value},\n            )",
+       "old": "        if value in ('t', 'True', '1'):\n            return True\n        if value in ('f', 'False', '0'):\n            return False",
+       "justification": "The cause requires that non-boolean values are not silently converted to boolean values. This change ensures that only boolean values are accepted, and raises an error for non-boolean values, which is necessary to fix the issue."
+      },
+      "result": "Done: replaced 4 lines at django/db/models/fields/__init__.py:939. The function now reads:\n    def to_python(self, value):\n        if self.null and value in self.empty_values:\n            return None\n        if value in (True, False):\n            # 1/0 are equal to True/False. bool() converts former to latter.\n            return bool(value)\n        if not isinstance(value, bool):\n            raise exceptions.ValidationError(\n                self.error_messages['invalid_nullable' if self.null else 'invalid'],\n                code='invalid',\n                params={'value': value},\n            )",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4091,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: The __isnull lookup should only accept boolean values (True or False). When a non-boolean value is provided, a ValueError should be raised indicating that only boolean values are allowed.\nThe `__isnull` lookup should only accept boolean values (True or False). When a non-boolean value is provided, a\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 4264,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py\n--- a/django/db/models/fields/__init__.py\n+++ b/django/db/models/fields/__init__.py\n@@ -936,15 +936,12 @@\n         if value in (True, False):\n             # 1/0 are equal to True/False. bool() converts former to latter.\n             return bool(value)\n-        if value in ('t', 'True', '1'):\n-            return True\n-        if value in ('f', 'False', '0'):\n-            return False\n-        raise exceptions.ValidationError(\n-            self.error_messages['invalid_nullable' if self.null else 'invalid'],\n-            code='invalid',\n-            params={'value': value},\n-        )\n+        if not isinstance(value, bool):\n+            raise exceptions.ValidationError(\n+                self.error_messages['invalid_nullable' if self.null else 'invalid'],\n+                code='invalid',\n+                params={'value': value},\n+            )\n \n     def get_prep_value(self, value):\n         value = super().get_prep_value(value)\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 4,
+   "diff": "diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py\n--- a/django/db/models/fields/__init__.py\n+++ b/django/db/models/fields/__init__.py\n@@ -936,15 +936,12 @@\n         if value in (True, False):\n             # 1/0 are equal to True/False. bool() converts former to latter.\n             return bool(value)\n-        if value in ('t', 'True', '1'):\n-            return True\n-        if value in ('f', 'False', '0'):\n-            return False\n-        raise exceptions.ValidationError(\n-            self.error_messages['invalid_nullable' if self.null else 'invalid'],\n-            code='invalid',\n-            params={'value': value},\n-        )\n+        if not isinstance(value, bool):\n+            raise exceptions.ValidationError(\n+                self.error_messages['invalid_nullable' if self.null else 'invalid'],\n+                code='invalid',\n+                params={'value': value},\n+            )\n \n     def get_prep_value(self, value):\n         value = super().get_prep_value(value)\n",
+   "edits": [
+    "replaced 4 lines at django/db/models/fields/__init__.py:939"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 7,
+  "prompt_tokens": 23682,
+  "output_tokens": 714,
+  "seconds": 15.7,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 16.0
+}

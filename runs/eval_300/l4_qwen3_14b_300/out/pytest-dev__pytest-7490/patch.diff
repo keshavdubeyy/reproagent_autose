@@ -1,0 +1,26 @@
+diff --git a/src/_pytest/mark/structures.py b/src/_pytest/mark/structures.py
+--- a/src/_pytest/mark/structures.py
++++ b/src/_pytest/mark/structures.py
+@@ -338,6 +338,9 @@
+             if len(args) == 1 and (istestfunc(func) or is_class):
+                 store_mark(func, self.mark)
+                 return func
++        # Ensure dynamically added markers are processed correctly
++        if self.mark.name == 'xfail':
++            store_mark(func, self.mark)
+         return self.with_args(*args, **kwargs)
+ 
+ 
+diff --git a/src/_pytest/outcomes.py b/src/_pytest/outcomes.py
+--- a/src/_pytest/outcomes.py
++++ b/src/_pytest/outcomes.py
+@@ -172,7 +172,8 @@
+         xfailed under certain conditions like known bugs or missing features.
+     """
+     __tracebackhide__ = True
+-    raise XFailed(reason)
++    if not has_xfail_marker():
++        raise XFailed(reason)
+ 
+ 
+ def importorskip(

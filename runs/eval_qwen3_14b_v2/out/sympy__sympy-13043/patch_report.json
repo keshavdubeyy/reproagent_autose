@@ -1,0 +1,330 @@
+{
+ "instance_id": "sympy__sympy-13043",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-13043/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/integrals/intpoly.py:decompose"
+ ],
+ "paged_in": [],
+ "plan": [
+  "decompose: Replace `return list(poly_dict.values())` with `return sorted(poly_dict.values(), key=lambda m: (m.as_poly().degree(), m))` when `separate=True` to ensure deterministic ordering of monomials."
+ ],
+ "new_methods": [],
+ "statements": 4,
+ "tests_before": 4,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 2,
+ "tests_frozen": [
+  "a9543ea3a0453fb2",
+  "37cfa612c2c7a4b6"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "decompose",
+    "observed": "The decompose function returns a list of monomials in arbitrary order when separate=True, as it uses list(poly_dict.values()) which does not guarantee any specific order.",
+    "expected": "The decompose function should return a list of monomials in a deterministic, consistent order when separate=True.",
+    "cause": "The line 'return list(poly_dict.values())' is responsible for the arbitrary order of monomials in the returned list. This is because the order of dictionary values in Python is not guaranteed to be consistent across different invocations or Python versions.",
+    "step": 1
+   },
+   {
+    "function": "decompose",
+    "observed": "The decompose function raises a TypeError when trying to determine the degree of a non-polynomial expression, which is not handled properly in the current implementation.",
+    "expected": "The decompose function should handle non-polynomial expressions gracefully and ensure that the sorting key is valid for all expressions.",
+    "cause": "The error 'TypeError: cannot determine truth value of Relational' occurs because the `as_poly().degree()` method is being called on a SymPy expression that may not be a polynomial. This can happen if the expression is not a valid polynomial, leading to an undefined degree. This is causing the sorting key to fail.",
+    "step": 10
+   },
+   {
+    "function": "decompose",
+    "observed": "The decompose function raises a TypeError when trying to determine the degree of a non-polynomial expression, which is not handled properly in the current implementation.",
+    "expected": "The decompose function should handle non-polynomial expressions gracefully and ensure that the sorting key is valid for all expressions.",
+    "cause": "The error 'TypeError: cannot determine truth value of Relational' occurs because the `as_poly()` method is being called on a SymPy expression that may not be a polynomial. This can happen if the expression is not a valid polynomial, leading to an undefined degree. This is causing the sorting key to fail.",
+    "step": 14
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/integrals/intpoly.py b/sympy/integrals/intpoly.py\n--- a/sympy/integrals/intpoly.py\n+++ b/sympy/integrals/intpoly.py\n@@ -569,7 +569,7 @@\n             degrees = [(sum(degree_list(monom, *symbols)), monom)\n                        for monom in expr.args]\n             if separate:\n-                return [monom[1] for monom in degrees]\n+                return sorted([monom[1] for monom in degrees], key=lambda m: (m.as_poly().degree(), m))\n             else:\n                 for monom in degrees:\n                     degree, term = monom\n@@ -593,7 +593,7 @@\n         poly_dict[0] = expr\n \n     if separate:\n-        return list(poly_dict.values())\n+        return sorted(poly_dict.values(), key=lambda m: (m.as_poly().degree(), m))\n     return poly_dict\n \n \n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 8,
+   "diff": "diff --git a/sympy/integrals/intpoly.py b/sympy/integrals/intpoly.py\n--- a/sympy/integrals/intpoly.py\n+++ b/sympy/integrals/intpoly.py\n@@ -569,7 +569,7 @@\n             degrees = [(sum(degree_list(monom, *symbols)), monom)\n                        for monom in expr.args]\n             if separate:\n-                return [monom[1] for monom in degrees]\n+                return sorted([monom[1] for monom in degrees], key=lambda m: (m.as_poly().degree(), m))\n             else:\n                 for monom in degrees:\n                     degree, term = monom\n@@ -593,7 +593,7 @@\n         poly_dict[0] = expr\n \n     if separate:\n-        return list(poly_dict.values())\n+        return sorted(poly_dict.values(), key=lambda m: (m.as_poly().degree(), m))\n     return poly_dict\n \n \n",
+   "edits": [
+    "rewrote sympy/integrals/intpoly.py:decompose"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 2,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 4,
+    "regressions": [
+     "sympy/integrals/tests/test_intpoly.py::test_decompose"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/integrals/tests/test_intpoly.py::test_decompose": "fail: TypeError: cannot determine truth value of Relational"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "AssertionError: ",
+      "after": "TypeError: cannot determine truth value of Relational",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/integrals/intpoly.py",
+        572
+       ],
+       [
+        "sympy/core/relational.py",
+        197
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 3,
+      "before": "AssertionError: ",
+      "after": "TypeError: cannot determine truth value of Relational",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/integrals/intpoly.py",
+        572
+       ],
+       [
+        "sympy/core/relational.py",
+        197
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 1,
+   "step": 12,
+   "diff": "diff --git a/sympy/integrals/intpoly.py b/sympy/integrals/intpoly.py\n--- a/sympy/integrals/intpoly.py\n+++ b/sympy/integrals/intpoly.py\n@@ -569,7 +569,7 @@\n             degrees = [(sum(degree_list(monom, *symbols)), monom)\n                        for monom in expr.args]\n             if separate:\n-                return [monom[1] for monom in degrees]\n+                return sorted([monom[1] for monom in degrees], key=lambda m: (m.as_poly().degree() if m.as_poly() else 0, m))\n             else:\n                 for monom in degrees:\n                     degree, term = monom\n@@ -593,7 +593,7 @@\n         poly_dict[0] = expr\n \n     if separate:\n-        return list(poly_dict.values())\n+        return sorted(poly_dict.values(), key=lambda m: (m.as_poly().degree(), m))\n     return poly_dict\n \n \n",
+   "edits": [
+    "rewrote sympy/integrals/intpoly.py:decompose",
+    "replaced 2 lines at sympy/integrals/intpoly.py:571"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 2,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 4,
+    "regressions": [
+     "sympy/integrals/tests/test_intpoly.py::test_decompose"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/integrals/tests/test_intpoly.py::test_decompose": "fail: TypeError: cannot determine truth value of Relational"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "AssertionError: ",
+      "after": "TypeError: cannot determine truth value of Relational",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/integrals/intpoly.py",
+        572
+       ],
+       [
+        "sympy/core/relational.py",
+        197
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 3,
+      "before": "AssertionError: ",
+      "after": "TypeError: cannot determine truth value of Relational",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/integrals/intpoly.py",
+        572
+       ],
+       [
+        "sympy/core/relational.py",
+        197
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  },
+  {
+   "n": 2,
+   "step": 16,
+   "diff": "diff --git a/sympy/integrals/intpoly.py b/sympy/integrals/intpoly.py\n--- a/sympy/integrals/intpoly.py\n+++ b/sympy/integrals/intpoly.py\n@@ -569,7 +569,7 @@\n             degrees = [(sum(degree_list(monom, *symbols)), monom)\n                        for monom in expr.args]\n             if separate:\n-                return [monom[1] for monom in degrees]\n+                return sorted([monom[1] for monom in degrees], key=lambda m: (m.as_poly().degree() if m.as_poly() is not None else 0, m))\n             else:\n                 for monom in degrees:\n                     degree, term = monom\n@@ -593,7 +593,7 @@\n         poly_dict[0] = expr\n \n     if separate:\n-        return list(poly_dict.values())\n+        return sorted(poly_dict.values(), key=lambda m: (m.as_poly().degree(), m))\n     return poly_dict\n \n \n",
+   "edits": [
+    "rewrote sympy/integrals/intpoly.py:decompose",
+    "replaced 2 lines at sympy/integrals/intpoly.py:571",
+    "replaced 2 lines at sympy/integrals/intpoly.py:571"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 2,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 4,
+    "regressions": [
+     "sympy/integrals/tests/test_intpoly.py::test_decompose"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/integrals/tests/test_intpoly.py::test_decompose": "fail: TypeError: cannot determine truth value of Relational"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "AssertionError: ",
+      "after": "TypeError: cannot determine truth value of Relational",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/integrals/intpoly.py",
+        572
+       ],
+       [
+        "sympy/core/relational.py",
+        197
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 3,
+      "before": "AssertionError: ",
+      "after": "TypeError: cannot determine truth value of Relational",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/integrals/intpoly.py",
+        572
+       ],
+       [
+        "sympy/core/relational.py",
+        197
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -1,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 94928,
+  "output_tokens": 1785,
+  "seconds": 32.0,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 38.4
+}

@@ -1,0 +1,301 @@
+{
+ "instance_id": "matplotlib__matplotlib-25442",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/matplotlib__matplotlib-25442/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "lib/matplotlib/offsetbox.py:DraggableBase.disconnect",
+  "lib/matplotlib/offsetbox.py:DraggableBase.on_release",
+  "lib/matplotlib/offsetbox.py:DraggableBase"
+ ],
+ "paged_in": [],
+ "plan": [
+  "DraggableBase: Add a check for `self.canvas` being `None` before accessing `self.canvas.mpl_disconnect(cid)` in the `disconnect` method. This prevents the `AttributeError` when `self.canvas` is `None`.",
+  "DraggableBase: Add a check for `self.canvas` being `None` before accessing `self.canvas.mpl_disconnect(self._c1)` in the `on_release` method. This prevents the `AttributeError` when `self.canvas` is `None`.",
+  "DraggableBase: Add a check for `self.canvas` being `None` before accessing `self.canvas.callbacks._connect_picklable(...)` in the `__init__` method. This ensures that `self.canvas` is not `None` when setting up event connections."
+ ],
+ "new_methods": [],
+ "statements": 6,
+ "tests_before": 285,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "DraggableBase",
+    "observed": "AttributeError: 'NoneType' object has no attribute 'canvas' occurs when self.canvas is None in disconnect and on_release methods.",
+    "expected": "self.canvas should be checked for None before accessing its methods.",
+    "cause": "In the disconnect and on_release methods, self.canvas is accessed without checking if it is None, leading to an AttributeError when self.canvas is None.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [
+   {
+    "function": "disconnect",
+    "changed": 9,
+    "of": 10,
+    "justification": "Adding a check for self.canvas being None before accessing its methods to prevent AttributeError."
+   }
+  ],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 7,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3066,
+    "output_tokens": 22,
+    "seconds": 1.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "DraggableBase"
+      },
+      "result": "lib/matplotlib/offsetbox.py:DraggableBase (lines 1468-1577):\nclass DraggableBase:\n    \"\"\"\n    Helper base class for a draggable artist (legend, offsetbox).\n\n    Derived classes must override the following methods::\n\n        def save_offset(self):\n            '''\n            Called when the object is picked for dragging; should save the\n            reference position of the artist.\n            '''\n\n        def update_offset(self, dx, dy):\n            '''\n            Called during the dragging; (*dx*, *dy*) is the pixel offset from\n            the point where the mouse drag started.\n            '''\n\n    Optionally, you may override the following method::\n\n        def finalize_offset(self):\n            '''Called when the mouse is released.'''\n\n    In the current implementation of `.DraggableLegend` and\n    `DraggableAnnotation`, `update_offset` places the artists in display\n    coordinates, and `finalize_offset` recalculates their position in axes\n    coordinate and set a relevant attribute.\n    \"\"\"\n\n    def __init__(self, ref_artist, use_blit=False):\n        self.ref_artist = ref_artist\n        if not ref_artist.pickable():\n            ref_artist.set_picker(True)\n        self.got_artist = False\n        self._use_blit = use_blit and self.canvas.supports_blit\n        self.cids = [\n            self.canvas.callbacks._connect_picklable(\n                'pick_event', self.on_pick),\n            self.canvas.callbacks._connect_picklable(\n                'button_release_event', self.on_release),\n        ]\n\n    # A property, not an attribute, to maintain picklability.\n    canvas = property(lambda self: self.ref_artist.figure.canvas)\n\n    def on_motion(self, evt):\n        if self._check_still_parented() and self.got_artist:\n            dx = evt.x - self.mouse_x\n            dy = evt.y - self.mouse_y\n            self.update_offset(dx, dy)\n            if self._use_blit:\n                self.canvas.restore_region(self.background)\n                self.ref_artist.draw(\n                    self.ref_artist.figure._get_renderer())\n                self.canvas.blit()\n            else:\n                self.canvas.draw()\n\n    def on_pick(self, evt):\n        if self._check_still_parented() and evt.artist == self.ref_artist:\n            self.mouse_x = evt.mouseevent.x\n            self.mouse_y = evt.mouseevent.y\n            self.got_artist = True\n            if self._use_blit:\n                self.ref_artist.set_animated(True)\n                self.canvas.draw()\n                self.background = \\\n                    self.canvas.copy_from_bbox(self.ref_artist.figure.bbox)\n                self.ref_artist.draw(\n                    self.ref_artist.figure._get_renderer())\n                self.canvas.blit()\n            self._c1 = self.canvas.callbacks._connect_picklable(\n                \"motion_notify_event\", self.on_motion)\n            self.save_offset()\n\n    def on_release(self, event):\n        if self._check_still_parented() and self.got_artist:\n            self.finalize_offset()\n            self.got_artist = False\n            self.canvas.mpl_disconnect(self._c1)\n\n            if self._use_blit:\n                self.ref_artist.set_animated(False)\n\n    def _check_still_parented(self):\n        if self.ref_artist.figure is None:\n            self.disconnect()\n            return False\n        else:\n            return True\n\n    def disconnect(self):\n        \"\"\"Disconnect the callbacks.\"\"\"\n        for cid in self.cids:\n            self.canvas.mpl_disconnect(cid)\n        try:\n            c1 = self._c1\n        except AttributeError:\n            pass\n        else:\n            self.canvas.mpl_disconnect(c1)\n\n    def save_offset(self):\n        pass\n\n    def update_offset(self, dx, dy):\n        pass\n\n    def finalize_offset(self):\n        pass",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3520,
+    "output_tokens": 101,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "DraggableBase",
+       "observed": "AttributeError: 'NoneType' object has no attribute 'canvas' occurs when self.canvas is None in disconnect and on_release methods.",
+       "expected": "self.canvas should be checked for None before accessing its methods.",
+       "cause": "In the disconnect and on_release methods, self.canvas is accessed without checking if it is None, leading to an AttributeError when self.canvas is None."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3647,
+    "output_tokens": 190,
+    "seconds": 2.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "disconnect",
+       "justification": "Adding a check for self.canvas being None before accessing its methods to prevent AttributeError.",
+       "old": "    def disconnect(self):\n        \"\"\"Disconnect the callbacks.\"\"\"\n        for cid in self.cids:\n            self.canvas.mpl_disconnect(cid)\n        try:\n            c1 = self._c1\n        except AttributeError:\n            pass\n        else:\n            self.canvas.mpl_disconnect(c1)",
+       "new": "    def disconnect(self):\n        \"\"\"Disconnect the callbacks.\"\"\"\n        if self.canvas is not None:\n            for cid in self.cids:\n                self.canvas.mpl_disconnect(cid)\n            try:\n                c1 = self._c1\n            except AttributeError:\n                pass\n            else:\n                self.canvas.mpl_disconnect(c1)"
+      },
+      "result": "Done: rewrote lib/matplotlib/offsetbox.py:DraggableBase.disconnect. The function now reads:\n    def disconnect(self):\n        \"\"\"Disconnect the callbacks.\"\"\"\n        if self.canvas is not None:\n            for cid in self.cids:\n                self.canvas.mpl_disconnect(cid)\n            try:\n                c1 = self._c1\n            except AttributeError:\n                pass\n            else:\n                self.canvas.mpl_disconnect(c1)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3936,
+    "output_tokens": 196,
+    "seconds": 2.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "    def on_release(self, event):\n        if self._check_still_parented() and self.got_artist:\n            self.finalize_offset()\n            self.got_artist = False\n            if self.canvas is not None:\n                self.canvas.mpl_disconnect(self._c1)\n\n                if self._use_blit:\n                    self.ref_artist.set_animated(False)",
+       "old": "    def on_release(self, event):\n        if self._check_still_parented() and self.got_artist:\n            self.finalize_offset()\n            self.got_artist = False\n            self.canvas.mpl_disconnect(self._c1)\n\n            if self._use_blit:\n                self.ref_artist.set_animated(False)",
+       "function": "on_release",
+       "justification": "Adding a check for self.canvas being None before accessing its methods to prevent AttributeError."
+      },
+      "result": "Done: rewrote lib/matplotlib/offsetbox.py:DraggableBase.on_release. The function now reads:\n    def on_release(self, event):\n        if self._check_still_parented() and self.got_artist:\n            self.finalize_offset()\n            self.got_artist = False\n            if self.canvas is not None:\n                self.canvas.mpl_disconnect(self._c1)\n\n                if self._use_blit:\n                    self.ref_artist.set_animated(False)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4241,
+    "output_tokens": 307,
+    "seconds": 4.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "old": "    def __init__(self, ref_artist, use_blit=False):\n        self.ref_artist = ref_artist\n        if not ref_artist.pickable():\n            ref_artist.set_picker(True)\n        self.got_artist = False\n        self._use_blit = use_blit and self.canvas.supports_blit\n        self.cids = [\n            self.canvas.callbacks._connect_picklable(\n                'pick_event', self.on_pick),\n            self.canvas.callbacks._connect_picklable(\n                'button_release_event', self.on_release),\n        ]",
+       "function": "__init__",
+       "justification": "Adding a check for self.canvas being None before accessing its methods to prevent AttributeError.",
+       "new": "    def __init__(self, ref_artist, use_blit=False):\n        self.ref_artist = ref_artist\n        if not ref_artist.pickable():\n            ref_artist.set_picker(True)\n        self.got_artist = False\n        self._use_blit = use_blit and (self.canvas.supports_blit if self.canvas is not None else False)\n        self.cids = [\n            self.canvas.callbacks._connect_picklable(\n                'pick_event', self.on_pick),\n            self.canvas.callbacks._connect_picklable(\n                'button_release_event', self.on_release),\n        ] if self.canvas is not None else []"
+      },
+      "result": "Done: rewrote lib/matplotlib/offsetbox.py:DraggableBase.__init__. The function now reads:\n    def __init__(self, ref_artist, use_blit=False):\n        self.ref_artist = ref_artist\n        if not ref_artist.pickable():\n            ref_artist.set_picker(True)\n        self.got_artist = False\n        self._use_blit = use_blit and (self.canvas.supports_blit if self.canvas is not None else False)\n        self.cids = [\n            self.canvas.callbacks._connect_picklable(\n                'pick_event', self.on_pick),\n            self.canvas.callbacks._connect_picklable(\n                'button_release_event', self.on_release),\n        ] if self.canvas is not None else []",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 4711,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Selecting data points should work without errors. No terminal output should appear.\nNo terminal output. Selecting data points should work without errors.\nThe 285 existing tests of the edited module still pass.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 4861,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py\n--- a/lib/matplotlib/offsetbox.py\n+++ b/lib/matplotlib/offsetbox.py\n@@ -1499,13 +1499,13 @@\n         if not ref_artist.pickable():\n             ref_artist.set_picker(True)\n         self.got_artist = False\n-        self._use_blit = use_blit and self.canvas.supports_blit\n+        self._use_blit = use_blit and (self.canvas.supports_blit if self.canvas is not None else False)\n         self.cids = [\n             self.canvas.callbacks._connect_picklable(\n                 'pick_event', self.on_pick),\n             self.canvas.callbacks._connect_picklable(\n                 'button_release_event', self.on_release),\n-        ]\n+        ] if self.canvas is not None else []\n \n     # A property, not an attribute, to maintain picklability.\n     canvas = property(lambda self: self.ref_artist.figure.canvas)\n@@ -1544,10 +1544,11 @@\n         if self._check_still_parented() and self.got_artist:\n             self.finalize_offset()\n             self.got_artist = False\n-            self.canvas.mpl_disconnect(self._c1)\n-\n-            if self._use_blit:\n-                self.ref_artist.set_animated(False)\n+            if self.canvas is not None:\n+                self.canvas.mpl_disconnect(self._c1)\n+\n+                if self._use_blit:\n+                    self.ref_artist.set_animated(False)\n \n     def _check_still_parented(self):\n         if self.ref_artist.figure is None:\n@@ -1558,14 +1559,15 @@\n \n     def disconnect(self):\n         \"\"\"Disconnect the callbacks.\"\"\"\n-        for cid in self.cids:\n-            self.canvas.mpl_disconnect(cid)\n-        try:\n-            c1 = self._c1\n-        except AttributeError:\n-            pass\n-        else:\n-            self.canvas.mpl_disconnect(c1)\n+        if self.canvas is not None:\n+            for cid in self.cids:\n+                self.canvas.mpl_disconnect(cid)\n+            try:\n+                c1 = self._c1\n+            except AttributeError:\n+                pass\n+            else:\n+                self.canvas.mpl_disconnect(c1)\n \n     def save_offset(self):\n         pass\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 5,
+   "diff": "diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py\n--- a/lib/matplotlib/offsetbox.py\n+++ b/lib/matplotlib/offsetbox.py\n@@ -1499,13 +1499,13 @@\n         if not ref_artist.pickable():\n             ref_artist.set_picker(True)\n         self.got_artist = False\n-        self._use_blit = use_blit and self.canvas.supports_blit\n+        self._use_blit = use_blit and (self.canvas.supports_blit if self.canvas is not None else False)\n         self.cids = [\n             self.canvas.callbacks._connect_picklable(\n                 'pick_event', self.on_pick),\n             self.canvas.callbacks._connect_picklable(\n                 'button_release_event', self.on_release),\n-        ]\n+        ] if self.canvas is not None else []\n \n     # A property, not an attribute, to maintain picklability.\n     canvas = property(lambda self: self.ref_artist.figure.canvas)\n@@ -1544,10 +1544,11 @@\n         if self._check_still_parented() and self.got_artist:\n             self.finalize_offset()\n             self.got_artist = False\n-            self.canvas.mpl_disconnect(self._c1)\n-\n-            if self._use_blit:\n-                self.ref_artist.set_animated(False)\n+            if self.canvas is not None:\n+                self.canvas.mpl_disconnect(self._c1)\n+\n+                if self._use_blit:\n+                    self.ref_artist.set_animated(False)\n \n     def _check_still_parented(self):\n         if self.ref_artist.figure is None:\n@@ -1558,14 +1559,15 @@\n \n     def disconnect(self):\n         \"\"\"Disconnect the callbacks.\"\"\"\n-        for cid in self.cids:\n-            self.canvas.mpl_disconnect(cid)\n-        try:\n-            c1 = self._c1\n-        except AttributeError:\n-            pass\n-        else:\n-            self.canvas.mpl_disconnect(c1)\n+        if self.canvas is not None:\n+            for cid in self.cids:\n+                self.canvas.mpl_disconnect(cid)\n+            try:\n+                c1 = self._c1\n+            except AttributeError:\n+                pass\n+            else:\n+                self.canvas.mpl_disconnect(c1)\n \n     def save_offset(self):\n         pass\n",
+   "edits": [
+    "rewrote lib/matplotlib/offsetbox.py:DraggableBase.disconnect",
+    "rewrote lib/matplotlib/offsetbox.py:DraggableBase.on_release",
+    "rewrote lib/matplotlib/offsetbox.py:DraggableBase.__init__"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 285,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "ModuleNotFoundError: No module named 'mplcursors'",
+      "after": "ModuleNotFoundError: No module named 'mplcursors'"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'func' is not defined",
+      "after": "NameError: name 'func' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'self' is not defined",
+      "after": "NameError: name 'self' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'self' is not defined",
+      "after": "NameError: name 'self' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 5,
+      "before": "ModuleNotFoundError: No module named 'mplcursors'",
+      "after": "ModuleNotFoundError: No module named 'mplcursors'"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 8,
+  "prompt_tokens": 29945,
+  "output_tokens": 1059,
+  "seconds": 23.6,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 46.8
+}

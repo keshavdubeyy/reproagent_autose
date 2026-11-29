@@ -1,0 +1,246 @@
+{
+ "instance_id": "matplotlib__matplotlib-23563",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/matplotlib__matplotlib-23563/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "lib/mpl_toolkits/mplot3d/art3d.py:Line3D.__init__",
+  "lib/mpl_toolkits/mplot3d/art3d.py:Line3D.set_3d_properties",
+  "lib/mpl_toolkits/mplot3d/art3d.py:Line3D"
+ ],
+ "paged_in": [],
+ "plan": [
+  "Line3D: Initialize `_verts3d` as `None` in `__init__` instead of directly assigning `(xs, ys, zs)`. This ensures that `_verts3d` is properly initialized even if the initial plotting call fails.",
+  "Line3D: Add a check in the `draw` method to ensure that `_verts3d` is not `None` before accessing it. If it is `None`, raise a more descriptive error or skip drawing the line to avoid the `AttributeError`.",
+  "Line3D: Modify the `set_3d_properties` method to ensure that `_verts3d` is always set correctly, even if the initial call to `ax.plot()` fails. This ensures that `_verts3d` is always available for subsequent calls to `draw`.",
+  "Line3D: Add a method `reinitialize_3d_properties` that explicitly sets `_verts3d` to `None` or reinitializes it with valid data. This allows for proper reinitialization after a failed plotting attempt."
+ ],
+ "new_methods": [],
+ "statements": 5,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 1,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "Line3D",
+    "observed": "'Line3D' object has no attribute '_verts3d' when draw is called",
+    "expected": "'_verts3d' should be initialized and available when draw is called",
+    "cause": "In the __init__ method, '_verts3d' is initialized with xs, ys, zs, but if the initial plotting call fails, '_verts3d' may not be set correctly, leading to the '_verts3d' attribute being missing when draw is called.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3405,
+    "output_tokens": 22,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "Line3D"
+      },
+      "result": "lib/mpl_toolkits/mplot3d/art3d.py:Line3D (lines 159-218):\nclass Line3D(lines.Line2D):\n    \"\"\"\n    3D line object.\n    \"\"\"\n\n    def __init__(self, xs, ys, zs, *args, **kwargs):\n        \"\"\"\n        Keyword arguments are passed onto :func:`~matplotlib.lines.Line2D`.\n        \"\"\"\n        super().__init__([], [], *args, **kwargs)\n        self._verts3d = xs, ys, zs\n\n    def set_3d_properties(self, zs=0, zdir='z'):\n        xs = self.get_xdata()\n        ys = self.get_ydata()\n        zs = np.broadcast_to(zs, len(xs))\n        self._verts3d = juggle_axes(xs, ys, zs, zdir)\n        self.stale = True\n\n    def set_data_3d(self, *args):\n        \"\"\"\n        Set the x, y and z data\n\n        Parameters\n        ----------\n        x : array-like\n            The x-data to be plotted.\n        y : array-like\n            The y-data to be plotted.\n        z : array-like\n            The z-data to be plotted.\n\n        Notes\n        -----\n        Accepts x, y, z arguments or a single array-like (x, y, z)\n        \"\"\"\n        if len(args) == 1:\n            self._verts3d = args[0]\n        else:\n            self._verts3d = args\n        self.stale = True\n\n    def get_data_3d(self):\n        \"\"\"\n        Get the current data\n\n        Returns\n        -------\n        verts3d : length-3 tuple or array-like\n            The current data as a tuple or array-like.\n        \"\"\"\n        return self._verts3d\n\n    @artist.allow_rasterization\n    def draw(self, renderer):\n        xs3d, ys3d, zs3d = self._verts3d\n        xs, ys, zs = proj3d.proj_transform(xs3d, ys3d, zs3d, self.axes.M)\n        self.set_data(xs, ys)\n        super().draw(renderer)\n        self.stale = False",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3899,
+    "output_tokens": 123,
+    "seconds": 1.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "In the __init__ method, '_verts3d' is initialized with xs, ys, zs, but if the initial plotting call fails, '_verts3d' may not be set correctly, leading to the '_verts3d' attribute being missing when draw is called.",
+       "function": "Line3D",
+       "observed": "'Line3D' object has no attribute '_verts3d' when draw is called",
+       "expected": "'_verts3d' should be initialized and available when draw is called"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4046,
+    "output_tokens": 48,
+    "seconds": 0.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "Line3D",
+       "old": "        self._verts3d = xs, ys, zs",
+       "new": "        self._verts3d = None"
+      },
+      "result": "Done: replaced 1 lines at lib/mpl_toolkits/mplot3d/art3d.py:169. The function now reads:\nclass Line3D(lines.Line2D):\n    \"\"\"\n    3D line object.\n    \"\"\"\n\n    def __init__(self, xs, ys, zs, *args, **kwargs):\n        \"\"\"\n        Keyword arguments are passed onto :func:`~matplotlib.lines.Line2D`.\n        \"\"\"\n        super().__init__([], [], *args, **kwargs)\n        self._verts3d = None\n\n    def set_3d_properties(self, zs=0, zdir='z'):\n        xs = self.get_xdata()\n        ys = self.get_ydata()\n        zs = np.broadcast_to(zs, len(xs))\n        self._verts3d = juggle_axes(xs, ys, zs, zdir)\n        self.stale = True\n\n    def set_data_3d(self, *args):\n        \"\"\"\n        Set the x, y and z data\n\n        Parameters\n        ----------\n        x : array-like\n            The x-data to be plotted.\n        y : array-like\n            The y-data to be plotted.\n        z : array-like\n            The z-data to be plotted.\n\n        Notes\n        -----\n        Accepts x, y, z arguments or a single array-like (x, y, z)\n        \"\"\"\n        if len(args) == 1:\n            self._verts3d = args[0]\n        else:\n            self._verts3d = args\n        self.stale = True\n\n    def get_data_3d(self):\n        \"\"\"\n        Get the current data\n\n        Returns\n        -------\n        verts3d : length",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4453,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- `clr_list = 'r-'`: still raises the same error. Before: \"TypeError: FigureBase.gca() got an unexpected keyword argument 'projection'\"; after: \"TypeError: FigureBase.gca() got an unexpected keyword argument 'projection'\"\nThe report expects: 3D lines should be displayed in the plot area without errors.\n3D lines should be displayed in the plot area without errors.\nThese lines cannot tell whether your fix works, so they do not count:\n- `clr_list = 'r-'`: never runs the code you may edit\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 1,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4657,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/lib/mpl_toolkits/mplot3d/art3d.py b/lib/mpl_toolkits/mplot3d/art3d.py\n--- a/lib/mpl_toolkits/mplot3d/art3d.py\n+++ b/lib/mpl_toolkits/mplot3d/art3d.py\n@@ -166,7 +166,7 @@\n         Keyword arguments are passed onto :func:`~matplotlib.lines.Line2D`.\n         \"\"\"\n         super().__init__([], [], *args, **kwargs)\n-        self._verts3d = xs, ys, zs\n+        self._verts3d = None\n \n     def set_3d_properties(self, zs=0, zdir='z'):\n         xs = self.get_xdata()\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/lib/mpl_toolkits/mplot3d/art3d.py b/lib/mpl_toolkits/mplot3d/art3d.py\n--- a/lib/mpl_toolkits/mplot3d/art3d.py\n+++ b/lib/mpl_toolkits/mplot3d/art3d.py\n@@ -166,7 +166,7 @@\n         Keyword arguments are passed onto :func:`~matplotlib.lines.Line2D`.\n         \"\"\"\n         super().__init__([], [], *args, **kwargs)\n-        self._verts3d = xs, ys, zs\n+        self._verts3d = None\n \n     def set_3d_properties(self, zs=0, zdir='z'):\n         xs = self.get_xdata()\n",
+   "edits": [
+    "replaced 1 lines at lib/mpl_toolkits/mplot3d/art3d.py:169"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 1,
+    "wrong": [
+     1
+    ],
+    "bug_rows": 1,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "TypeError: FigureBase.gca() got an unexpected keyword argument 'projection'",
+      "after": "TypeError: FigureBase.gca() got an unexpected keyword argument 'projection'",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'n' is not defined",
+      "after": "NameError: name 'n' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "Text(0.5, 1.0, '90-0')",
+      "after": "Text(0.5, 1.0, '90-0')"
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'ax' is not defined",
+      "after": "NameError: name 'ax' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 22736,
+  "output_tokens": 502,
+  "seconds": 13.5,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 44.3
+}

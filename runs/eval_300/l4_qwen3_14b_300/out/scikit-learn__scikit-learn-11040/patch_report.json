@@ -1,0 +1,245 @@
+{
+ "instance_id": "scikit-learn__scikit-learn-11040",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/scikit-learn__scikit-learn-11040/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sklearn/neighbors/base.py:KNeighborsMixin.kneighbors",
+  "sklearn/neighbors/base.py:NeighborsBase.__init__",
+  "sklearn/neighbors/unsupervised.py:NearestNeighbors.__init__",
+  "sklearn/neighbors/base.py:KNeighborsMixin"
+ ],
+ "paged_in": [],
+ "plan": [
+  "KNeighborsMixin: Add a check at the beginning of the `kneighbors` method to validate that `n_neighbors` is an integer. If it is a float, cast it to an integer and issue a warning or log message to inform the user that a float was converted to an integer.",
+  "KNeighborsMixin: Add a check in the `kneighbors` method after `n_neighbors` is assigned from `self.n_neighbors` to ensure that it is an integer. If it is a float, cast it to an integer and issue a warning or log message.",
+  "KNeighborsMixin: Add a check in the `kneighbors` method before the `if n_neighbors > train_size` line to ensure that `n_neighbors` is an integer. If it is a float, cast it to an integer and issue a warning or log message.",
+  "KNeighborsMixin: Add a check in the `kneighbors` method before the `if X is not None` line to ensure that `n_neighbors` is an integer. If it is a float, cast it to an integer and issue a warning or log message."
+ ],
+ "new_methods": [],
+ "statements": 7,
+ "tests_before": 0,
+ "best": 0,
+ "verified": true,
+ "confirmed": true,
+ "verdict": "confirmed",
+ "evidence_lines": 3,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "kneighbors",
+    "observed": "TypeError: 'float' object cannot be interpreted as an integer is raised when a float is passed for n_neighbors. This occurs because the code does not validate or cast n_neighbors to an integer.",
+    "expected": "Float values for n_neighbors should be accepted and work identically to their integer equivalents. The code should validate and cast n_neighbors to an integer if it is a float.",
+    "cause": "The code does not validate or cast n_neighbors to an integer if it is a float. This leads to a TypeError when a float is passed for n_neighbors.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": 0,
+  "turns_used": 4,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3854,
+    "output_tokens": 21,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "kneighbors"
+      },
+      "result": "sklearn/neighbors/base.py:KNeighborsMixin.kneighbors (lines 273-421):\n    def kneighbors(self, X=None, n_neighbors=None, return_distance=True):\n        \"\"\"Finds the K-neighbors of a point.\n\n        Returns indices of and distances to the neighbors of each point.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_query, n_features), \\\n                or (n_query, n_indexed) if metric == 'precomputed'\n            The query point or points.\n            If not provided, neighbors of each indexed point are returned.\n            In this case, the query point is not considered its own neighbor.\n\n        n_neighbors : int\n            Number of neighbors to get (default is the value\n            passed to the constructor).\n\n        return_distance : boolean, optional. Defaults to True.\n            If False, distances will not be returned\n\n        Returns\n        -------\n        dist : array\n            Array representing the lengths to points, only present if\n            return_distance=True\n\n        ind : array\n            Indices of the nearest points in the population matrix.\n\n        Examples\n        --------\n        In the following example, we construct a NeighborsClassifier\n        class from an array representing our data set and ask who's\n        the closest point to [1,1,1]\n\n        >>> samples = [[0., 0., 0.], [0., .5, 0.], [1., 1., .5]]\n        >>> from sklearn.neighbors import NearestNeighbors\n        >>> neigh = NearestNeighbors(n_neighbors=1)\n        >>> neigh.fit(samples) # doctest: +ELLIPSIS\n        NearestNeighbors(algorithm='auto', leaf_size=30, ...)\n        >>> print(neigh.kneighbors([[1., 1., 1.]])) # doctest: +ELLIPSIS\n        (array([[0.5]]), array([[2]]))\n\n        As you can see, it returns [[0.5]], and [[2]], which means that the\n        element is at distance 0.5 and is the third element of samples\n        (indexes start at 0). You can also query for multiple points:\n\n        >>> X = [[0., 1., 0.], [1., 0., 1.]]\n        >>> neigh.kneighbors(X, return_distance=False) # doctest: +ELLIPSIS\n        array([[1],\n               [2]]...)\n\n        \"\"\"\n        check_is_fitted(self, \"_fit_method\")\n\n        if n_neighbors is None:\n            n_neighbors = self.n_neighbors\n\n        if X is not None:\n            query_is_train = False\n            X = check_array(X, accept_sparse='csr')\n        else:\n            query_is_train = True\n            X = self._fit_X\n            # Include an extra neighbor to account for the sample itself being\n            # returned, which is removed later\n            n_neighbors += 1\n\n        train_size = self._fit_X.shape[0]\n        if n_neighbors > train_size:\n            raise ValueError(\n                \"Expected n_neighbors <= n_samples, \"\n                \" but n_samples = %d, n_neighbors = %d\" %\n                (train_size, n_neighbors)\n            )\n        n_samples, _ = X.shape\n        sample_range = np.arange(n_samples)[:, None]\n\n        n_jobs = _get_n_jobs(self.n_jobs)\n        if self._fit_method == 'brute':\n            # for efficiency, use squared euclidean distances\n            if self.effective_metric_ == 'euclidean':\n                dist = pairwise_distances(X, self._fit_X, 'euclidean',\n                                          n_jobs=n_jobs, squared=True)\n            else:\n                dist = pairwise_distances(\n                    X, self._fit_X, self.effective_metric_, n_jobs=n_jobs,\n                    **self.effective_metric_params_)\n\n            neigh_ind = np.argpartition(dist, n_neighbors - 1, axis=1)\n            neigh_ind = neigh_ind[:, :n_neighbors]\n            # argpartition doesn't guarantee sorted order, so we sort again\n            neigh_ind = neigh_ind[\n                sample_range, np.argsort(dist[sample_range, neigh_ind])]\n\n            if return_distance:\n                if self.effective_metric_ == 'euclidean':\n                    result = np.sqrt(dist[sample_range, neigh_ind]), neigh_ind\n                else:\n                    result ",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4366,
+    "output_tokens": 137,
+    "seconds": 2.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "expected": "Float values for n_neighbors should be accepted and work identically to their integer equivalents. The code should validate and cast n_neighbors to an integer if it is a float.",
+       "cause": "The code does not validate or cast n_neighbors to an integer if it is a float. This leads to a TypeError when a float is passed for n_neighbors.",
+       "function": "kneighbors",
+       "observed": "TypeError: 'float' object cannot be interpreted as an integer is raised when a float is passed for n_neighbors. This occurs because the code does not validate or cast n_neighbors to an integer."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4529,
+    "output_tokens": 114,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "kneighbors",
+       "old": "        if n_neighbors is None:\n            n_neighbors = self.n_neighbors",
+       "new": "        if n_neighbors is None:\n            n_neighbors = self.n_neighbors\n        \n        # Ensure n_neighbors is an integer\n        if not isinstance(n_neighbors, int):\n            warnings.warn(f\"n_neighbors was a float ({n_neighbors}), converting to integer {int(n_neighbors)}.\", UserWarning)\n            n_neighbors = int(n_neighbors)"
+      },
+      "result": "Done: replaced 2 lines at sklearn/neighbors/base.py:328. The function now reads:\n    def kneighbors(self, X=None, n_neighbors=None, return_distance=True):\n        \"\"\"Finds the K-neighbors of a point.\n\n        Returns indices of and distances to the neighbors of each point.\n\n        Parameters\n        ----------\n        X : array-like, shape (n_query, n_features), \\\n                or (n_query, n_indexed) if metric == 'precomputed'\n            The query point or points.\n            If not provided, neighbors of each indexed point are returned.\n            In this case, the query point is not considered its own neighbor.\n\n        n_neighbors : int\n            Number of neighbors to get (default is the value\n            passed to the constructor).\n\n        return_distance : boolean, optional. Defaults to True.\n            If False, distances will not be returned\n\n        Returns\n        -------\n        dist : array\n            Array representing the lengths to points, only present if\n            return_distance=True\n\n        ind : array\n            Indices of the nearest points in the population matrix.\n\n        Examples\n        --------\n        In the following example, we construct a NeighborsClassifier\n        class from an array representing our data set and a",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4909,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "FIXED: every line that showed the bug now works and nothing else broke.\n- `neighbors.kneighbors(X)`: now fixed. Before: \"TypeError: 'float' object cannot be interpreted as an integer\"; after: '(array([[0.        , 0.50127934, 0.51656055],\\n       [0.        , 0.17842702, 0.39086478],\\n       [0.        , 0.3307873 , 0.47798725],\\n       [0.        , 0.28'\n- `neighbors.kneighbors(X, n_neighbors=3.)`: now fixed. Before: \"TypeError: 'float' object cannot be interpreted as an integer\"; after: '(array([[0.        , 0.50127934, 0.51656055],\\n       [0.        , 0.17842702, 0.39086478],\\n       [0.        , 0.3307873 , 0.47798725],\\n       [0.        , 0.28'\n- `neighbors.kneighbors(X)`: now fixed. Before: \"TypeError: 'float' object cannot be interpreted as an integer\"; after: '(array([[0.        , 0.50127934, 0.51656055],\\n       [0.        , 0.17842702, 0.39086478],\\n       [0.        , 0.3307873 , 0.47798725],\\n       [0.        , 0.28'\nThe report expects: Float values for n_neighbors (such as 3. or 5.0) should be accepted and work identically to their integer equivalents (such as 3 or 5).\nPassing a float value for `n_neighbors` should be accepted and behave identically to its integer equivalent (e.g., `3.` should behave like `3`).\nCall submit.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 3,
+       "bug_rows": 3,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": true,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "fixed_at_check",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sklearn/neighbors/base.py b/sklearn/neighbors/base.py\n--- a/sklearn/neighbors/base.py\n+++ b/sklearn/neighbors/base.py\n@@ -328,6 +328,11 @@\n         if n_neighbors is None:\n             n_neighbors = self.n_neighbors\n \n+        # Ensure n_neighbors is an integer\n+        if not isinstance(n_neighbors, int):\n+            warnings.warn(f\"n_neighbors was a float ({n_neighbors}), converting to integer {int(n_neighbors)}.\", UserWarning)\n+            n_neighbors = int(n_neighbors)\n+\n         if X is not None:\n             query_is_train = False\n             X = check_array(X, accept_sparse='csr')\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sklearn/neighbors/base.py b/sklearn/neighbors/base.py\n--- a/sklearn/neighbors/base.py\n+++ b/sklearn/neighbors/base.py\n@@ -328,6 +328,11 @@\n         if n_neighbors is None:\n             n_neighbors = self.n_neighbors\n \n+        # Ensure n_neighbors is an integer\n+        if not isinstance(n_neighbors, int):\n+            warnings.warn(f\"n_neighbors was a float ({n_neighbors}), converting to integer {int(n_neighbors)}.\", UserWarning)\n+            n_neighbors = int(n_neighbors)\n+\n         if X is not None:\n             query_is_train = False\n             X = check_array(X, accept_sparse='csr')\n",
+   "edits": [
+    "replaced 2 lines at sklearn/neighbors/base.py:328"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 3,
+    "broke": 0,
+    "changed": 3,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 3,
+    "bug_rows_fixed": 3,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "TypeError: 'float' object cannot be interpreted as an integer",
+      "after": "(array([[0.        , 0.50127934, 0.51656055],\n       [0.        , 0.17842702, 0.39086478],\n       [0.        , 0.3307873 , 0.47798725],\n       [0.        , 0.28199645, 0.75907548],\n       [0.        , 0.53084073, 0.6763701 ],\n       [0.        , 0.26496263, 0.64475564],\n       [0.        , 0.390918  , 0.51370918],\n       [0.        , 0.18845454, 0.24576958],\n       [0.        , 0.54110843, 0.67637",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     },
+     {
+      "i": 3,
+      "before": "TypeError: 'float' object cannot be interpreted as an integer",
+      "after": "(array([[0.        , 0.50127934, 0.51656055],\n       [0.        , 0.17842702, 0.39086478],\n       [0.        , 0.3307873 , 0.47798725],\n       [0.        , 0.28199645, 0.75907548],\n       [0.        , 0.53084073, 0.6763701 ],\n       [0.        , 0.26496263, 0.64475564],\n       [0.        , 0.390918  , 0.51370918],\n       [0.        , 0.18845454, 0.24576958],\n       [0.        , 0.54110843, 0.67637",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     },
+     {
+      "i": 4,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 5,
+      "before": "NearestNeighbors(algorithm='auto', leaf_size=30, metric='minkowski',\n         metric_params=None, n_jobs=1, n_neighbors=3.0, p=2, radius=1.0)",
+      "after": "NearestNeighbors(algorithm='auto', leaf_size=30, metric='minkowski',\n         metric_params=None, n_jobs=1, n_neighbors=3.0, p=2, radius=1.0)"
+     },
+     {
+      "i": 6,
+      "before": "TypeError: 'float' object cannot be interpreted as an integer",
+      "after": "(array([[0.        , 0.50127934, 0.51656055],\n       [0.        , 0.17842702, 0.39086478],\n       [0.        , 0.3307873 , 0.47798725],\n       [0.        , 0.28199645, 0.75907548],\n       [0.        , 0.53084073, 0.6763701 ],\n       [0.        , 0.26496263, 0.64475564],\n       [0.        , 0.390918  , 0.51370918],\n       [0.        , 0.18845454, 0.24576958],\n       [0.        , 0.54110843, 0.67637",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    3,
+    0,
+    0,
+    1
+   ],
+   "verdict": "confirmed"
+  }
+ ],
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 20375,
+  "output_tokens": 576,
+  "seconds": 14.5,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 17.2
+}

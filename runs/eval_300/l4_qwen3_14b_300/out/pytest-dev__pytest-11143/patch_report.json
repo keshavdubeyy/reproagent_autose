@@ -1,0 +1,383 @@
+{
+ "instance_id": "pytest-dev__pytest-11143",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/pytest-dev__pytest-11143/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "src/_pytest/assertion/rewrite.py:AssertionRewriter.is_rewrite_disabled",
+  "src/_pytest/assertion/rewrite.py:AssertionRewriter.run",
+  "src/_pytest/assertion/rewrite.py:AssertionRewriter"
+ ],
+ "paged_in": [],
+ "plan": [
+  "AssertionRewriter: Add a new method _get_first_expression that checks if the first expression is a string, and returns it if so, or returns None if it is not a string. This ensures that the code handles non-string expressions gracefully.",
+  "AssertionRewriter: Modify the run method to call _get_first_expression before passing any value to is_rewrite_disabled, ensuring that only string values are passed to is_rewrite_disabled.",
+  "AssertionRewriter: Update the is_rewrite_disabled method to accept a Union[str, None] type for the docstring parameter, and add a guard clause to return False if the docstring is None. This prevents the TypeError when the first line is not a string."
+ ],
+ "new_methods": [
+  "src/_pytest/assertion/rewrite.py:AssertionRewriter._get_first_expression"
+ ],
+ "statements": 12,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "run",
+    "observed": "TypeError: argument of type 'int' is not iterable when the first line of the test file is a numeric literal",
+    "expected": "The code should handle non-string expressions gracefully by checking if the first expression is a string before passing it to is_rewrite_disabled",
+    "cause": "The run method does not validate the type of the first expression before passing it to is_rewrite_disabled, leading to a TypeError when the input is not a string.",
+    "step": 3
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 10,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 4581,
+    "output_tokens": 22,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_get_first_expression"
+      },
+      "result": "Unknown function '_get_first_expression'; you may view: is_rewrite_disabled, run, AssertionRewriter, __init__, variable, assign, display, helper, builtin, explanation_param, push_format_context, pop_format_context, generic_visit, visit_Assert, visit_NamedExpr, visit_Name, visit_BoolOp, visit_UnaryOp, visit_BinOp, visit_Call, visit_Starred, visit_Attribute, visit_Compare",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4705,
+    "output_tokens": 19,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "run"
+      },
+      "result": "src/_pytest/assertion/rewrite.py:AssertionRewriter.run (lines 660-742):\n    def run(self, mod: ast.Module) -> None:\n        \"\"\"Find all assert statements in *mod* and rewrite them.\"\"\"\n        if not mod.body:\n            # Nothing to do.\n            return\n\n        # We'll insert some special imports at the top of the module, but after any\n        # docstrings and __future__ imports, so first figure out where that is.\n        doc = getattr(mod, \"docstring\", None)\n        expect_docstring = doc is None\n        if doc is not None and self.is_rewrite_disabled(doc):\n            return\n        pos = 0\n        item = None\n        for item in mod.body:\n            if (\n                expect_docstring\n                and isinstance(item, ast.Expr)\n                and isinstance(item.value, ast.Constant)\n            ):\n                doc = item.value.value\n                if self.is_rewrite_disabled(doc):\n                    return\n                expect_docstring = False\n            elif (\n                isinstance(item, ast.ImportFrom)\n                and item.level == 0\n                and item.module == \"__future__\"\n            ):\n                pass\n            else:\n                break\n            pos += 1\n        # Special case: for a decorated function, set the lineno to that of the\n        # first decorator, not the `def`. Issue #4984.\n        if isinstance(item, ast.FunctionDef) and item.decorator_list:\n            lineno = item.decorator_list[0].lineno\n        else:\n            lineno = item.lineno\n        # Now actually insert the special imports.\n        if sys.version_info >= (3, 10):\n            aliases = [\n                ast.alias(\"builtins\", \"@py_builtins\", lineno=lineno, col_offset=0),\n                ast.alias(\n                    \"_pytest.assertion.rewrite\",\n                    \"@pytest_ar\",\n                    lineno=lineno,\n                    col_offset=0,\n                ),\n            ]\n        else:\n            aliases = [\n                ast.alias(\"builtins\", \"@py_builtins\"),\n                ast.alias(\"_pytest.assertion.rewrite\", \"@pytest_ar\"),\n            ]\n        imports = [\n            ast.Import([alias], lineno=lineno, col_offset=0) for alias in aliases\n        ]\n        mod.body[pos:pos] = imports\n\n        # Collect asserts.\n        nodes: List[ast.AST] = [mod]\n        while nodes:\n            node = nodes.pop()\n            for name, field in ast.iter_fields(node):\n                if isinstance(field, list):\n                    new: List[ast.AST] = []\n                    for i, child in enumerate(field):\n                        if isinstance(child, ast.Assert):\n                            # Transform assert.\n                            new.extend(self.visit(child))\n                        else:\n                            new.append(child)\n                            if isinstance(child, ast.AST):\n                                nodes.append(child)\n                    setattr(node, name, new)\n                elif (\n                    isinstance(field, ast.AST)\n                    # Don't recurse into expressions as they can't contain\n                    # asserts.\n                    and not isinstance(field, ast.expr)\n                ):\n                    nodes.append(field)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 5153,
+    "output_tokens": 21,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "is_rewrite_disabled"
+      },
+      "result": "src/_pytest/assertion/rewrite.py:AssertionRewriter.is_rewrite_disabled (lines 744-746):\n    @staticmethod\n    def is_rewrite_disabled(docstring: str) -> bool:\n        return \"PYTEST_DONT_REWRITE\" in docstring",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 5243,
+    "output_tokens": 112,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "run",
+       "observed": "TypeError: argument of type 'int' is not iterable when the first line of the test file is a numeric literal",
+       "expected": "The code should handle non-string expressions gracefully by checking if the first expression is a string before passing it to is_rewrite_disabled",
+       "cause": "The run method does not validate the type of the first expression before passing it to is_rewrite_disabled, leading to a TypeError when the input is not a string."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5380,
+    "output_tokens": 22,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_get_first_expression"
+      },
+      "result": "Unknown function '_get_first_expression'; you may view: is_rewrite_disabled, run, AssertionRewriter, __init__, variable, assign, display, helper, builtin, explanation_param, push_format_context, pop_format_context, generic_visit, visit_Assert, visit_NamedExpr, visit_Name, visit_BoolOp, visit_UnaryOp, visit_BinOp, visit_Call, visit_Starred, visit_Attribute, visit_Compare",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5504,
+    "output_tokens": 234,
+    "seconds": 3.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def _get_first_expression(self, mod: ast.Module) -> Optional[str]:\n        \"\"\"Returns the first expression if it is a string, otherwise returns None.\"\"\"\n        doc = getattr(mod, \"docstring\", None)\n        if doc is not None:\n            return doc\n        \n        pos = 0\n        item = None\n        for item in mod.body:\n            if (\n                isinstance(item, ast.Expr)\n                and isinstance(item.value, ast.Constant)\n            ):\n                return item.value.value\n            elif (\n                isinstance(item, ast.ImportFrom)\n                and item.level == 0\n                and item.module == \"__future__\"\n            ):\n                pass\n            else:\n                break\n            pos += 1\n        return None",
+       "function": "_get_first_expression",
+       "justification": "This new method is needed to handle non-string expressions gracefully by checking if the first expression is a string, which is part of the fix for the bug."
+      },
+      "result": "Done: added to src/_pytest/assertion/rewrite.py:AssertionRewriter.",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 5773,
+    "output_tokens": 350,
+    "seconds": 4.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "        first_expression = self._get_first_expression(mod)\n        if first_expression is not None and self.is_rewrite_disabled(first_expression):\n            return\n        pos = 0\n        item = None\n        for item in mod.body:\n            if (\n                expect_docstring\n                and isinstance(item, ast.Expr)\n                and isinstance(item.value, ast.Constant)\n            ):\n                doc = item.value.value\n                if self.is_rewrite_disabled(doc):\n                    return\n                expect_docstring = False\n            elif (\n                isinstance(item, ast.ImportFrom)\n                and item.level == 0\n                and item.module == \"__future__\"\n            ):\n                pass\n            else:\n                break\n            pos += 1",
+       "function": "run",
+       "old": "        doc = getattr(mod, \"docstring\", None)\n        expect_docstring = doc is None\n        if doc is not None and self.is_rewrite_disabled(doc):\n            return\n        pos = 0\n        item = None\n        for item in mod.body:\n            if (\n                expect_docstring\n                and isinstance(item, ast.Expr)\n                and isinstance(item.value, ast.Constant)\n            ):\n                doc = item.value.value\n                if self.is_rewrite_disabled(doc):\n                    return\n                expect_docstring = False\n            elif (\n                isinstance(item, ast.ImportFrom)\n                and item.level == 0\n                and item.module == \"__future__\"\n            ):\n                pass\n            else:\n                break\n            pos += 1"
+      },
+      "result": "Done: replaced 25 lines at src/_pytest/assertion/rewrite.py:668. The function now reads:\n    def run(self, mod: ast.Module) -> None:\n        \"\"\"Find all assert statements in *mod* and rewrite them.\"\"\"\n        if not mod.body:\n            # Nothing to do.\n            return\n\n        # We'll insert some special imports at the top of the module, but after any\n        # docstrings and __future__ imports, so first figure out where that is.\n        first_expression = self._get_first_expression(mod)\n        if first_expression is not None and self.is_rewrite_disabled(first_expression):\n            return\n        pos = 0\n        item = None\n        for item in mod.body:\n            if (\n                expect_docstring\n                and isinstance(item, ast.Expr)\n                and isinstance(item.value, ast.Constant)\n            ):\n                doc = item.value.value\n                if self.is_rewrite_disabled(doc):\n                    return\n                expect_docstring = False\n            elif (\n                isinstance(item, ast.ImportFrom)\n                and item.level == 0\n                and item.module == \"__future__\"\n            ):\n                pass\n            else:\n                break\n            pos += 1\n        # Special case: for a decorated fun",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 6394,
+    "output_tokens": 101,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "old": "    @staticmethod\n    def is_rewrite_disabled(docstring: str) -> bool:\n        return \"PYTEST_DONT_REWRITE\" in docstring",
+       "function": "is_rewrite_disabled",
+       "new": "    @staticmethod\n    def is_rewrite_disabled(docstring: Optional[str]) -> bool:\n        if docstring is None:\n            return False\n        return \"PYTEST_DONT_REWRITE\" in docstring"
+      },
+      "result": "Done: rewrote src/_pytest/assertion/rewrite.py:AssertionRewriter.is_rewrite_disabled. The function now reads:\n    @staticmethod\n    def is_rewrite_disabled(docstring: Optional[str]) -> bool:\n        if docstring is None:\n            return False\n        return \"PYTEST_DONT_REWRITE\" in docstring",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 6587,
+    "output_tokens": 16,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Pytest successfully collects and runs tests regardless of what the first expression in the test file is, treating only actual string docstrings as docstrings and ignoring other constant values.\nPytest should successfully collect and run tests regardless of what the first expression in the test file \nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 6748,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py\n--- a/src/_pytest/assertion/rewrite.py\n+++ b/src/_pytest/assertion/rewrite.py\n@@ -665,9 +665,8 @@\n \n         # We'll insert some special imports at the top of the module, but after any\n         # docstrings and __future__ imports, so first figure out where that is.\n-        doc = getattr(mod, \"docstring\", None)\n-        expect_docstring = doc is None\n-        if doc is not None and self.is_rewrite_disabled(doc):\n+        first_expression = self._get_first_expression(mod)\n+        if first_expression is not None and self.is_rewrite_disabled(first_expression):\n             return\n         pos = 0\n         item = None\n@@ -742,7 +741,9 @@\n                     nodes.append(field)\n \n     @staticmethod\n-    def is_rewrite_disabled(docstring: str) -> bool:\n+    def is_rewrite_disabled(docstring: Optional[str]) -> bool:\n+        if docstring is None:\n+            return False\n         return \"PYTEST_DONT_REWRITE\" in docstring\n \n     def variable(self) -> str:\n@@ -1134,6 +1135,31 @@\n \n         return res, self.explanation_param(self.pop_format_context(expl_call))\n \n+    def _get_first_expression(self, mod: ast.Module) -> Optional[str]:\n+        \"\"\"Returns the first expression if it is a string, otherwise returns None.\"\"\"\n+        doc = getattr(mod, \"docstring\", None)\n+        if doc is not None:\n+            return doc\n+\n+        pos = 0\n+        item = None\n+        for item in mod.body:\n+            if (\n+                isinstance(item, ast.Expr)\n+                and isinstance(item.value, ast.Constant)\n+            ):\n+                return item.value.value\n+            elif (\n+                isinstance(item, ast.ImportFrom)\n+                and item.level == 0\n+                and item.module == \"__future__\"\n+            ):\n+                pass\n+            else:\n+                break\n+            pos += 1\n+        return None\n+\n \n def try_makedirs(cache_dir: Path) -> bool:\n     \"\"\"Attempt to create the given directory and sub-directories exist.\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 8,
+   "diff": "diff --git a/src/_pytest/assertion/rewrite.py b/src/_pytest/assertion/rewrite.py\n--- a/src/_pytest/assertion/rewrite.py\n+++ b/src/_pytest/assertion/rewrite.py\n@@ -665,9 +665,8 @@\n \n         # We'll insert some special imports at the top of the module, but after any\n         # docstrings and __future__ imports, so first figure out where that is.\n-        doc = getattr(mod, \"docstring\", None)\n-        expect_docstring = doc is None\n-        if doc is not None and self.is_rewrite_disabled(doc):\n+        first_expression = self._get_first_expression(mod)\n+        if first_expression is not None and self.is_rewrite_disabled(first_expression):\n             return\n         pos = 0\n         item = None\n@@ -742,7 +741,9 @@\n                     nodes.append(field)\n \n     @staticmethod\n-    def is_rewrite_disabled(docstring: str) -> bool:\n+    def is_rewrite_disabled(docstring: Optional[str]) -> bool:\n+        if docstring is None:\n+            return False\n         return \"PYTEST_DONT_REWRITE\" in docstring\n \n     def variable(self) -> str:\n@@ -1134,6 +1135,31 @@\n \n         return res, self.explanation_param(self.pop_format_context(expl_call))\n \n+    def _get_first_expression(self, mod: ast.Module) -> Optional[str]:\n+        \"\"\"Returns the first expression if it is a string, otherwise returns None.\"\"\"\n+        doc = getattr(mod, \"docstring\", None)\n+        if doc is not None:\n+            return doc\n+\n+        pos = 0\n+        item = None\n+        for item in mod.body:\n+            if (\n+                isinstance(item, ast.Expr)\n+                and isinstance(item.value, ast.Constant)\n+            ):\n+                return item.value.value\n+            elif (\n+                isinstance(item, ast.ImportFrom)\n+                and item.level == 0\n+                and item.module == \"__future__\"\n+            ):\n+                pass\n+            else:\n+                break\n+            pos += 1\n+        return None\n+\n \n def try_makedirs(cache_dir: Path) -> bool:\n     \"\"\"Attempt to create the given directory and sub-directories exist.\n",
+   "edits": [
+    "added to src/_pytest/assertion/rewrite.py:AssertionRewriter",
+    "replaced 25 lines at src/_pytest/assertion/rewrite.py:668",
+    "rewrote src/_pytest/assertion/rewrite.py:AssertionRewriter.is_rewrite_disabled"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'func' is not defined",
+      "after": "NameError: name 'func' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'CallInfo' is not defined",
+      "after": "NameError: name 'CallInfo' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'self' is not defined",
+      "after": "NameError: name 'self' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'self' is not defined",
+      "after": "NameError: name 'self' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'self' is not defined",
+      "after": "NameError: name 'self' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 6,
+      "before": "NameError: name 'import_path' is not defined",
+      "after": "NameError: name 'import_path' is not defined"
+     },
+     {
+      "i": 7,
+      "before": "NameError: name 'importlib' is not defined",
+      "after": "NameError: name 'importlib' is not defined"
+     },
+     {
+      "i": 8,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 9,
+      "before": "NameError: name '_rewrite_test' is not defined",
+      "after": "NameError: name '_rewrite_test' is not defined"
+     },
+     {
+      "i": 10,
+      "before": "NameError: name 'rewrite_asserts' is not defined",
+      "after": "NameError: name 'rewrite_asserts' is not defined"
+     },
+     {
+      "i": 11,
+      "before": "NameError: name 'AssertionRewriter' is not defined",
+      "after": "NameError: name 'AssertionRewriter' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 11,
+  "prompt_tokens": 59383,
+  "output_tokens": 1101,
+  "seconds": 18.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 20.6
+}

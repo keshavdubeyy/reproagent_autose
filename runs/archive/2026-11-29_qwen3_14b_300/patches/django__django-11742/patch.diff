@@ -1,0 +1,39 @@
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -955,6 +955,7 @@
+         return [
+             *super().check(**kwargs),
+             *self._check_max_length_attribute(**kwargs),
++            *self.check_choices_max_length(),
+         ]
+ 
+     def _check_max_length_attribute(self, **kwargs):
+@@ -1005,6 +1006,27 @@
+             defaults['empty_value'] = None
+         defaults.update(kwargs)
+         return super().formfield(**defaults)
++
++    def check_choices_max_length(self):
++        if not self.choices:
++            return []
++
++        max_length = self.max_length
++        if max_length is None:
++            return []
++
++        max_choice_length = max(len(str(value)) for value, _ in self.choices)
++
++        if max_choice_length > max_length:
++            return [
++                checks.Error(
++                    f"The longest choice value ({max_choice_length}) exceeds the 'max_length' ({max_length}).",
++                    obj=self,
++                    id='fields.E009',
++                )
++            ]
++
++        return []
+ 
+ 
+ class CommaSeparatedIntegerField(CharField):

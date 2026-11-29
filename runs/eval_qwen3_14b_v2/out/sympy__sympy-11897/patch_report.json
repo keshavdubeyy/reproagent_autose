@@ -1,0 +1,216 @@
+{
+ "instance_id": "sympy__sympy-11897",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-11897/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/printing/latex.py:LatexPrinter._print_Mul",
+  "sympy/printing/latex.py:LatexPrinter._needs_mul_brackets",
+  "sympy/printing/latex.py:LatexPrinter",
+  "sympy/printing/latex.py:latex",
+  "sympy/polys/domains/domain.py:Domain.convert"
+ ],
+ "paged_in": [
+  "sympy/printing/latex.py:latex",
+  "sympy/polys/domains/domain.py:Domain.convert"
+ ],
+ "plan": [
+  "LatexPrinter: Add a new method `_should_preserve_form` that returns True if the expression should be printed in its original form (not expanded or converted), False otherwise. This method will be used to determine whether to preserve the original form of expressions like `exp(-x)` and `1/(x + y)/2`.",
+  "LatexPrinter: Modify the `_print_Mul` method to use `_should_preserve_form` before applying any transformations. If `_should_preserve_form` returns True, skip the expansion or conversion logic and print the expression as is.",
+  "LatexPrinter: Modify the `_needs_mul_brackets` method to take into account the result of `_should_preserve_form`. If `_should_preserve_form` returns True, avoid wrapping the expression in brackets unless necessary for correct LaTeX formatting.",
+  "LatexPrinter: Update the `_print_Mul` method to handle the case where the expression should be preserved. Specifically, avoid converting `exp(-x)` to `1/e^x` and avoid expanding `1/(x + y)/2` to `1/(2x + 2y)`, unless explicitly required for LaTeX formatting."
+ ],
+ "new_methods": [],
+ "statements": 13,
+ "tests_before": 107,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 5,
+ "tests_frozen": [
+  "070a0fff8d646552",
+  "97de59aed017231e",
+  "5626002d6a288113",
+  "520c4a745738641b"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_print_Mul",
+    "observed": "The _print_Mul method in the LatexPrinter class is responsible for formatting expressions as LaTeX. It currently applies logic that converts expressions like exp(-x) to 1/e^x and expands expressions like 1/(x + y)/2 to 1/(2x + 2y), which deviates from the pretty printer's behavior of preserving the original form unless explicitly better for LaTeX output.",
+    "expected": "The _print_Mul method should preserve the original form of expressions like exp(-x) and 1/(x + y)/2, unless explicitly better for LaTeX output.",
+    "cause": "The _print_Mul method is applying logic that converts expressions like exp(-x) to 1/e^x and expands expressions like 1/(x + y)/2 to 1/(2x + 2y), which deviates from the pretty printer's behavior of preserving the original form unless explicitly better for LaTeX output. This is due to the use of the fraction() function and the logic that follows it.",
+    "step": 1
+   },
+   {
+    "function": "_needs_mul_brackets",
+    "observed": "The _needs_mul_brackets method in the LatexPrinter class is responsible for determining whether an expression needs to be wrapped in brackets when printed as part of a Mul. It currently returns True for expressions like Add, which may not be necessary for correct LaTeX formatting.",
+    "expected": "The _needs_mul_brackets method should return False for expressions that do not need brackets when printed as part of a Mul, unless explicitly required for correct LaTeX formatting.",
+    "cause": "The _needs_mul_brackets method is returning True for expressions that may not need brackets when printed as part of a Mul, which could be contributing to the LaTeX printer's inconsistent behavior with the pretty printer. This is due to the logic that returns True for Add, Relational, and certain other expressions.",
+    "step": 5
+   },
+   {
+    "function": "_print_Mul",
+    "observed": "The _print_Mul method in the LatexPrinter class is responsible for formatting expressions as LaTeX. It currently applies logic that converts expressions like exp(-x) to 1/e^x and expands expressions like 1/(x + y)/2 to 1/(2x + 2y), which deviates from the pretty printer's behavior of preserving the original form unless explicitly better for LaTeX output.",
+    "expected": "The _print_Mul method should preserve the original form of expressions like exp(-x) and 1/(x + y)/2, unless explicitly better for LaTeX output.",
+    "cause": "The _print_Mul method is still applying logic that converts expressions like exp(-x) to 1/e^x and expands expressions like 1/(x + y)/2 to 1/(2x + 2y), which deviates from the pretty printer's behavior of preserving the original form unless explicitly better for LaTeX output. This is due to the use of the fraction() function and the logic that follows it.",
+    "step": 9
+   },
+   {
+    "function": "_print_Mul",
+    "observed": "The _print_Mul method in the LatexPrinter class is responsible for formatting expressions as LaTeX. It currently applies logic that converts expressions like exp(-x) to 1/e^x and expands expressions like 1/(x + y)/2 to 1/(2x + 2y), which deviates from the pretty printer's behavior of preserving the original form unless explicitly better for LaTeX output.",
+    "expected": "The _print_Mul method should preserve the original form of expressions like exp(-x) and 1/(x + y)/2, unless explicitly better for LaTeX output.",
+    "cause": "The _print_Mul method is still applying logic that converts expressions like exp(-x) to 1/e^x and expands expressions like 1/(x + y)/2 to 1/(2x + 2y), which deviates from the pretty printer's behavior of preserving the original form unless explicitly better for LaTeX output. This is due to the use of the fraction() function and the logic that follows it.",
+    "step": 13
+   },
+   {
+    "function": "_needs_mul_brackets",
+    "observed": "The _needs_mul_brackets method in the LatexPrinter class is responsible for determining whether an expression needs to be wrapped in brackets when printed as part of a Mul. It currently returns True for expressions like Add, which may not be necessary for correct LaTeX formatting.",
+    "expected": "The _needs_mul_brackets method should return False for expressions that do not need brackets when printed as part of a Mul, unless explicitly required for correct LaTeX formatting.",
+    "cause": "The _needs_mul_brackets method is returning True for expressions that may not need brackets when printed as part of a Mul, which could be contributing to the LaTeX printer's inconsistent behavior with the pretty printer. This is due to the logic that returns True for Add, Relational, and certain other expressions.",
+    "step": 17
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -351,7 +351,7 @@\n             expr = -expr\n             tex = \"- \"\n             if expr.is_Add:\n-                tex += \"(\"\n+                tex += \"(\";\n                 include_parens = True\n         else:\n             tex = \"\"\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -351,7 +351,7 @@\n             expr = -expr\n             tex = \"- \"\n             if expr.is_Add:\n-                tex += \"(\"\n+                tex += \"(\";\n                 include_parens = True\n         else:\n             tex = \"\"\n",
+   "edits": [
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_Mul"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 5,
+    "wrong": [
+     6,
+     9,
+     10,
+     11,
+     12
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 107,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "-x       \ne  *log(x)",
+      "after": "-x       \ne  *log(x)"
+     },
+     {
+      "i": 2,
+      "before": "1    \n---------\n2*(x + y)",
+      "after": "1    \n---------\n2*(x + y)"
+     },
+     {
+      "i": 3,
+      "before": "x",
+      "after": "x"
+     },
+     {
+      "i": 4,
+      "before": "'e^{- x} \\\\log{\\\\left (x \\\\right )}'",
+      "after": "'e^{- x} \\\\log{\\\\left (x \\\\right )}'"
+     },
+     {
+      "i": 5,
+      "before": "-x       \ne  *log(x)",
+      "after": "-x       \ne  *log(x)"
+     },
+     {
+      "i": 6,
+      "before": "TypeError: var() takes 1 positional argument but 2 were given",
+      "after": "TypeError: var() takes 1 positional argument but 2 were given",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 7,
+      "before": "'\\\\frac{1}{2 \\\\left(x + y\\\\right)}'",
+      "after": "'\\\\frac{1}{2 \\\\left(x + y\\\\right)}'"
+     },
+     {
+      "i": 8,
+      "before": "1    \n---------\n2*(x + y)",
+      "after": "1    \n---------\n2*(x + y)"
+     },
+     {
+      "i": 9,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 10,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 11,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -5,
+    0,
+    0
+   ],
+   "paged_in": [
+    "sympy/printing/latex.py:latex",
+    "sympy/polys/domains/domain.py:Domain.convert"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 152202,
+  "output_tokens": 4790,
+  "seconds": 84.1,
+  "overflow_risk": 7,
+  "shrunk": 7,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 88.9
+}

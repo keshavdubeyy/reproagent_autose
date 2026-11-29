@@ -1,0 +1,657 @@
+{
+ "instance_id": "pytest-dev__pytest-7168",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/pytest-dev__pytest-7168/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "src/_pytest/_code/code.py:ExceptionInfo.getrepr",
+  "testing/test_mark.py:TestMark.test_mark_with_param.SomeClass",
+  "src/_pytest/nodes.py:Node._repr_failure_py",
+  "src/_pytest/_code/code.py:ExceptionInfo.__repr__"
+ ],
+ "paged_in": [],
+ "plan": [
+  "SomeClass: Modify the __repr__ method to handle exceptions gracefully, ensuring it does not raise an exception. This is necessary because pytest assumes that __repr__ will not raise an exception during failure reporting.",
+  "nodeid: Update the _repr_failure_py method in Node to catch exceptions that may be raised by __repr__ and handle them gracefully, ensuring that the original test failure is displayed instead of crashing.",
+  "exconly: Update the __repr__ method in ExceptionInfo to handle cases where __repr__ may raise an exception, ensuring that the original exception information is displayed instead of crashing."
+ ],
+ "new_methods": [
+  "testing/test_mark.py:TestMark.test_mark_with_param.SomeClass.__repr__"
+ ],
+ "statements": 8,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_repr_failure_py",
+    "observed": "calls excinfo.getrepr(), which may raise an exception if __repr__ of the object raises an exception, leading to an INTERNALERROR",
+    "expected": "should handle cases where __repr__ raises an exception, displaying the original test failure instead of crashing",
+    "cause": "the call to excinfo.getrepr() does not handle exceptions raised by __repr__ of the object, leading to a crash",
+    "step": 2
+   },
+   {
+    "function": "getrepr",
+    "observed": "does not have any exception handling around the call to fmt.repr_excinfo(self), which may raise an exception if __repr__ of the object raises an exception, leading to an INTERNALERROR",
+    "expected": "should handle cases where __repr__ raises an exception, displaying the original test failure instead of crashing",
+    "cause": "the getrepr method does not handle exceptions raised by __repr__ of the object, leading to a crash",
+    "step": 7
+   },
+   {
+    "function": "__repr__",
+    "observed": "does not have any exception handling around the return statement, which may raise an exception if __repr__ of the object raises an exception, leading to an INTERNALERROR",
+    "expected": "should handle cases where __repr__ raises an exception, displaying the original test failure instead of crashing",
+    "cause": "the __repr__ method does not handle exceptions raised by __repr__ of the object, leading to a crash",
+    "step": 11
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 15,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3856,
+    "output_tokens": 24,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "Node._repr_failure_py"
+      },
+      "result": "Unknown function 'Node._repr_failure_py'; you may view: getrepr, SomeClass, _repr_failure_py, __repr__, __init__, from_parent, ihook, warn, nodeid, __hash__, setup, teardown, listchain, add_marker, iter_markers, iter_markers_with_node, get_closest_marker, listextrakeywords, listnames, addfinalizer, getparent, _prunetraceback, repr_failure, from_exc_info, from_current, for_later, fill_unfilled, type, value, tb, typename, traceback, exconly, errisinstance, _getreprcrash, match",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4025,
+    "output_tokens": 22,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_repr_failure_py"
+      },
+      "result": "src/_pytest/nodes.py:Node._repr_failure_py (lines 320-362):\n    def _repr_failure_py(\n        self, excinfo: ExceptionInfo[Union[Failed, FixtureLookupError]], style=None\n    ) -> Union[str, ReprExceptionInfo, ExceptionChainRepr, FixtureLookupErrorRepr]:\n        if isinstance(excinfo.value, fail.Exception):\n            if not excinfo.value.pytrace:\n                return str(excinfo.value)\n        if isinstance(excinfo.value, FixtureLookupError):\n            return excinfo.value.formatrepr()\n        if self.config.getoption(\"fulltrace\", False):\n            style = \"long\"\n        else:\n            tb = _pytest._code.Traceback([excinfo.traceback[-1]])\n            self._prunetraceback(excinfo)\n            if len(excinfo.traceback) == 0:\n                excinfo.traceback = tb\n            if style == \"auto\":\n                style = \"long\"\n        # XXX should excinfo.getrepr record all data and toterminal() process it?\n        if style is None:\n            if self.config.getoption(\"tbstyle\", \"auto\") == \"short\":\n                style = \"short\"\n            else:\n                style = \"long\"\n\n        if self.config.getoption(\"verbose\", 0) > 1:\n            truncate_locals = False\n        else:\n            truncate_locals = True\n\n        try:\n            os.getcwd()\n            abspath = False\n        except OSError:\n            abspath = True\n\n        return excinfo.getrepr(\n            funcargs=True,\n            abspath=abspath,\n            showlocals=self.config.getoption(\"showlocals\", False),\n            style=style,\n            tbfilter=False,  # pruned already, or in --fulltrace mode.\n            truncate_locals=truncate_locals,\n        )",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4432,
+    "output_tokens": 107,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "observed": "calls excinfo.getrepr(), which may raise an exception if __repr__ of the object raises an exception, leading to an INTERNALERROR",
+       "expected": "should handle cases where __repr__ raises an exception, displaying the original test failure instead of crashing",
+       "cause": "the call to excinfo.getrepr() does not handle exceptions raised by __repr__ of the object, leading to a crash",
+       "function": "_repr_failure_py"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4565,
+    "output_tokens": 198,
+    "seconds": 2.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_repr_failure_py",
+       "old": "        return excinfo.getrepr(\n            funcargs=True,\n            abspath=abspath,\n            showlocals=self.config.getoption(\"showlocals\", False),\n            style=style,\n            tbfilter=False,  # pruned already, or in --fulltrace mode.\n            truncate_locals=truncate_locals,\n        )",
+       "new": "        try:\n            return excinfo.getrepr(\n                funcargs=True,\n                abspath=abspath,\n                showlocals=self.config.getoption(\"showlocals\", False),\n                style=style,\n                tbfilter=False,  # pruned already, or in --fulltrace mode.\n                truncate_locals=truncate_locals,\n            )\n        except Exception as e:\n            return f\"Error in getrepr: {e}\""
+      },
+      "result": "Done: replaced 8 lines at src/_pytest/nodes.py:355. The function now reads:\n    def _repr_failure_py(\n        self, excinfo: ExceptionInfo[Union[Failed, FixtureLookupError]], style=None\n    ) -> Union[str, ReprExceptionInfo, ExceptionChainRepr, FixtureLookupErrorRepr]:\n        if isinstance(excinfo.value, fail.Exception):\n            if not excinfo.value.pytrace:\n                return str(excinfo.value)\n        if isinstance(excinfo.value, FixtureLookupError):\n            return excinfo.value.formatrepr()\n        if self.config.getoption(\"fulltrace\", False):\n            style = \"long\"\n        else:\n            tb = _pytest._code.Traceback([excinfo.traceback[-1]])\n            self._prunetraceback(excinfo)\n            if len(excinfo.traceback) == 0:\n                excinfo.traceback = tb\n            if style == \"auto\":\n                style = \"long\"\n        # XXX should excinfo.getrepr record all data and toterminal() process it?\n        if style is None:\n            if self.config.getoption(\"tbstyle\", \"auto\") == \"short\":\n                style = \"short\"\n            else:\n                style = \"long\"\n\n        if self.config.getoption(\"verbose\", 0) > 1:\n            truncate_locals = False\n        else:\n            truncate_locals = True\n\n        try:\n      ",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5063,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Pytest should display a proper test failure report showing the original exception from the test, despite the object's __repr__ raising.\nPytest should display a proper test failure report showing the original exception from the test, despite the object's __repr__ raising.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5223,
+    "output_tokens": 22,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "ExceptionInfo.getrepr"
+      },
+      "result": "Unknown function 'ExceptionInfo.getrepr'; you may view: getrepr, SomeClass, _repr_failure_py, __repr__, __init__, from_parent, ihook, warn, nodeid, __hash__, setup, teardown, listchain, add_marker, iter_markers, iter_markers_with_node, get_closest_marker, listextrakeywords, listnames, addfinalizer, getparent, _prunetraceback, repr_failure, from_exc_info, from_current, for_later, fill_unfilled, type, value, tb, typename, traceback, exconly, errisinstance, _getreprcrash, match",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 5390,
+    "output_tokens": 20,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "getrepr"
+      },
+      "result": "src/_pytest/_code/code.py:ExceptionInfo.getrepr (lines 578-635):\n    def getrepr(\n        self,\n        showlocals: bool = False,\n        style: \"_TracebackStyle\" = \"long\",\n        abspath: bool = False,\n        tbfilter: bool = True,\n        funcargs: bool = False,\n        truncate_locals: bool = True,\n        chain: bool = True,\n    ) -> Union[\"ReprExceptionInfo\", \"ExceptionChainRepr\"]:\n        \"\"\"\n        Return str()able representation of this exception info.\n\n        :param bool showlocals:\n            Show locals per traceback entry.\n            Ignored if ``style==\"native\"``.\n\n        :param str style: long|short|no|native traceback style\n\n        :param bool abspath:\n            If paths should be changed to absolute or left unchanged.\n\n        :param bool tbfilter:\n            Hide entries that contain a local variable ``__tracebackhide__==True``.\n            Ignored if ``style==\"native\"``.\n\n        :param bool funcargs:\n            Show fixtures (\"funcargs\" for legacy purposes) per traceback entry.\n\n        :param bool truncate_locals:\n            With ``showlocals==True``, make sure locals can be safely represented as strings.\n\n        :param bool chain: if chained exceptions in Python 3 should be shown.\n\n        .. versionchanged:: 3.9\n\n            Added the ``chain`` parameter.\n        \"\"\"\n        if style == \"native\":\n            return ReprExceptionInfo(\n                ReprTracebackNative(\n                    traceback.format_exception(\n                        self.type, self.value, self.traceback[0]._rawentry\n                    )\n                ),\n                self._getreprcrash(),\n            )\n\n        fmt = FormattedExcinfo(\n            showlocals=showlocals,\n            style=style,\n            abspath=abspath,\n            tbfilter=tbfilter,\n            funcargs=funcargs,\n            truncate_locals=truncate_locals,\n            chain=chain,\n        )\n        return fmt.repr_excinfo(self)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 5841,
+    "output_tokens": 109,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "the getrepr method does not handle exceptions raised by __repr__ of the object, leading to a crash",
+       "expected": "should handle cases where __repr__ raises an exception, displaying the original test failure instead of crashing",
+       "function": "getrepr",
+       "observed": "does not have any exception handling around the call to fmt.repr_excinfo(self), which may raise an exception if __repr__ of the object raises an exception, leading to an INTERNALERROR"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 5979,
+    "output_tokens": 68,
+    "seconds": 1.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "getrepr",
+       "new": "        try:\n            return fmt.repr_excinfo(self)\n        except Exception as e:\n            return f\"Error in repr_excinfo: {e}\"",
+       "old": "        return fmt.repr_excinfo(self)"
+      },
+      "result": "Done: replaced 1 lines at src/_pytest/_code/code.py:635. The function now reads:\n    def getrepr(\n        self,\n        showlocals: bool = False,\n        style: \"_TracebackStyle\" = \"long\",\n        abspath: bool = False,\n        tbfilter: bool = True,\n        funcargs: bool = False,\n        truncate_locals: bool = True,\n        chain: bool = True,\n    ) -> Union[\"ReprExceptionInfo\", \"ExceptionChainRepr\"]:\n        \"\"\"\n        Return str()able representation of this exception info.\n\n        :param bool showlocals:\n            Show locals per traceback entry.\n            Ignored if ``style==\"native\"``.\n\n        :param str style: long|short|no|native traceback style\n\n        :param bool abspath:\n            If paths should be changed to absolute or left unchanged.\n\n        :param bool tbfilter:\n            Hide entries that contain a local variable ``__tracebackhide__==True``.\n            Ignored if ``style==\"native\"``.\n\n        :param bool funcargs:\n            Show fixtures (\"funcargs\" for legacy purposes) per traceback entry.\n\n        :param bool truncate_locals:\n            With ``showlocals==True``, make sure locals can be safely represented as strings.\n\n        :param bool chain: if chained exceptions in Python 3 should be shown.\n\n        .. versionchanged:: 3",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 6347,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Pytest should display a proper test failure report showing the original exception from the test, despite the object's __repr__ raising.\nPytest should display a proper test failure report showing the original exception from the test, despite the object's __repr__ raising.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 1,
+       "became_best": false,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 10,
+    "content": "",
+    "prompt_tokens": 6507,
+    "output_tokens": 21,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "__repr__"
+      },
+      "result": "src/_pytest/_code/code.py:ExceptionInfo.__repr__ (lines 543-548):\n    def __repr__(self) -> str:\n        if self._excinfo is None:\n            return \"<ExceptionInfo for raises contextmanager>\"\n        return \"<{} {} tblen={}>\".format(\n            self.__class__.__name__, saferepr(self._excinfo[1]), len(self.traceback)\n        )",
+      "code_changed": false,
+      "outcome": "view"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 11,
+    "content": "",
+    "prompt_tokens": 6629,
+    "output_tokens": 105,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "the __repr__ method does not handle exceptions raised by __repr__ of the object, leading to a crash",
+       "expected": "should handle cases where __repr__ raises an exception, displaying the original test failure instead of crashing",
+       "function": "__repr__",
+       "observed": "does not have any exception handling around the return statement, which may raise an exception if __repr__ of the object raises an exception, leading to an INTERNALERROR"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 12,
+    "content": "",
+    "prompt_tokens": 6763,
+    "output_tokens": 201,
+    "seconds": 2.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "__repr__",
+       "new": "    def __repr__(self) -> str:\n        try:\n            if self._excinfo is None:\n                return \"<ExceptionInfo for raises contextmanager>\"\n            return \"<{} {} tblen={}>\".format(\n                self.__class__.__name__, saferepr(self._excinfo[1]), len(self.traceback)\n            )\n        except Exception as e:\n            return f\"<Error in __repr__: {e}>\"",
+       "old": "    def __repr__(self) -> str:\n        if self._excinfo is None:\n            return \"<ExceptionInfo for raises contextmanager>\"\n        return \"<{} {} tblen={}>\".format(\n            self.__class__.__name__, saferepr(self._excinfo[1]), len(self.traceback)\n        )"
+      },
+      "result": "Done: rewrote src/_pytest/_code/code.py:ExceptionInfo.__repr__. The function now reads:\n    def __repr__(self) -> str:\n        try:\n            if self._excinfo is None:\n                return \"<ExceptionInfo for raises contextmanager>\"\n            return \"<{} {} tblen={}>\".format(\n                self.__class__.__name__, saferepr(self._excinfo[1]), len(self.traceback)\n            )\n        except Exception as e:\n            return f\"<Error in __repr__: {e}>\"",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 13,
+    "content": "",
+    "prompt_tokens": 7144,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Pytest should display a proper test failure report showing the original exception from the test, despite the object's __repr__ raising.\nPytest should display a proper test failure report showing the original exception from the test, despite the object's __repr__ raising.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 2,
+       "became_best": false,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 14,
+    "content": "",
+    "prompt_tokens": 7304,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py\n--- a/src/_pytest/nodes.py\n+++ b/src/_pytest/nodes.py\n@@ -352,14 +352,17 @@\n         except OSError:\n             abspath = True\n \n-        return excinfo.getrepr(\n-            funcargs=True,\n-            abspath=abspath,\n-            showlocals=self.config.getoption(\"showlocals\", False),\n-            style=style,\n-            tbfilter=False,  # pruned already, or in --fulltrace mode.\n-            truncate_locals=truncate_locals,\n-        )\n+        try:\n+            return excinfo.getrepr(\n+                funcargs=True,\n+                abspath=abspath,\n+                showlocals=self.config.getoption(\"showlocals\", False),\n+                style=style,\n+                tbfilter=False,  # pruned already, or in --fulltrace mode.\n+                truncate_locals=truncate_locals,\n+            )\n+        except Exception as e:\n+            return f\"Error in getrepr: {e}\"\n \n     def repr_failure(\n         self, excinfo, style=None\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 4,
+   "diff": "diff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py\n--- a/src/_pytest/nodes.py\n+++ b/src/_pytest/nodes.py\n@@ -352,14 +352,17 @@\n         except OSError:\n             abspath = True\n \n-        return excinfo.getrepr(\n-            funcargs=True,\n-            abspath=abspath,\n-            showlocals=self.config.getoption(\"showlocals\", False),\n-            style=style,\n-            tbfilter=False,  # pruned already, or in --fulltrace mode.\n-            truncate_locals=truncate_locals,\n-        )\n+        try:\n+            return excinfo.getrepr(\n+                funcargs=True,\n+                abspath=abspath,\n+                showlocals=self.config.getoption(\"showlocals\", False),\n+                style=style,\n+                tbfilter=False,  # pruned already, or in --fulltrace mode.\n+                truncate_locals=truncate_locals,\n+            )\n+        except Exception as e:\n+            return f\"Error in getrepr: {e}\"\n \n     def repr_failure(\n         self, excinfo, style=None\n",
+   "edits": [
+    "replaced 8 lines at src/_pytest/nodes.py:355"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 6,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 7,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  },
+  {
+   "n": 1,
+   "step": 9,
+   "diff": "diff --git a/src/_pytest/_code/code.py b/src/_pytest/_code/code.py\n--- a/src/_pytest/_code/code.py\n+++ b/src/_pytest/_code/code.py\n@@ -632,7 +632,10 @@\n             truncate_locals=truncate_locals,\n             chain=chain,\n         )\n-        return fmt.repr_excinfo(self)\n+        try:\n+            return fmt.repr_excinfo(self)\n+        except Exception as e:\n+            return f\"Error in repr_excinfo: {e}\"\n \n     def match(self, regexp: \"Union[str, Pattern]\") -> \"Literal[True]\":\n         \"\"\"\ndiff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py\n--- a/src/_pytest/nodes.py\n+++ b/src/_pytest/nodes.py\n@@ -352,14 +352,17 @@\n         except OSError:\n             abspath = True\n \n-        return excinfo.getrepr(\n-            funcargs=True,\n-            abspath=abspath,\n-            showlocals=self.config.getoption(\"showlocals\", False),\n-            style=style,\n-            tbfilter=False,  # pruned already, or in --fulltrace mode.\n-            truncate_locals=truncate_locals,\n-        )\n+        try:\n+            return excinfo.getrepr(\n+                funcargs=True,\n+                abspath=abspath,\n+                showlocals=self.config.getoption(\"showlocals\", False),\n+                style=style,\n+                tbfilter=False,  # pruned already, or in --fulltrace mode.\n+                truncate_locals=truncate_locals,\n+            )\n+        except Exception as e:\n+            return f\"Error in getrepr: {e}\"\n \n     def repr_failure(\n         self, excinfo, style=None\n",
+   "edits": [
+    "replaced 8 lines at src/_pytest/nodes.py:355",
+    "replaced 1 lines at src/_pytest/_code/code.py:635"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 6,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 7,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  },
+  {
+   "n": 2,
+   "step": 13,
+   "diff": "diff --git a/src/_pytest/_code/code.py b/src/_pytest/_code/code.py\n--- a/src/_pytest/_code/code.py\n+++ b/src/_pytest/_code/code.py\n@@ -541,11 +541,14 @@\n         self._traceback = value\n \n     def __repr__(self) -> str:\n-        if self._excinfo is None:\n-            return \"<ExceptionInfo for raises contextmanager>\"\n-        return \"<{} {} tblen={}>\".format(\n-            self.__class__.__name__, saferepr(self._excinfo[1]), len(self.traceback)\n-        )\n+        try:\n+            if self._excinfo is None:\n+                return \"<ExceptionInfo for raises contextmanager>\"\n+            return \"<{} {} tblen={}>\".format(\n+                self.__class__.__name__, saferepr(self._excinfo[1]), len(self.traceback)\n+            )\n+        except Exception as e:\n+            return f\"<Error in __repr__: {e}>\"\n \n     def exconly(self, tryshort: bool = False) -> str:\n         \"\"\" return the exception as a string\n@@ -632,7 +635,10 @@\n             truncate_locals=truncate_locals,\n             chain=chain,\n         )\n-        return fmt.repr_excinfo(self)\n+        try:\n+            return fmt.repr_excinfo(self)\n+        except Exception as e:\n+            return f\"Error in repr_excinfo: {e}\"\n \n     def match(self, regexp: \"Union[str, Pattern]\") -> \"Literal[True]\":\n         \"\"\"\ndiff --git a/src/_pytest/nodes.py b/src/_pytest/nodes.py\n--- a/src/_pytest/nodes.py\n+++ b/src/_pytest/nodes.py\n@@ -352,14 +352,17 @@\n         except OSError:\n             abspath = True\n \n-        return excinfo.getrepr(\n-            funcargs=True,\n-            abspath=abspath,\n-            showlocals=self.config.getoption(\"showlocals\", False),\n-            style=style,\n-            tbfilter=False,  # pruned already, or in --fulltrace mode.\n-            truncate_locals=truncate_locals,\n-        )\n+        try:\n+            return excinfo.getrepr(\n+                funcargs=True,\n+                abspath=abspath,\n+                showlocals=self.config.getoption(\"showlocals\", False),\n+                style=style,\n+                tbfilter=False,  # pruned already, or in --fulltrace mode.\n+                truncate_locals=truncate_locals,\n+            )\n+        except Exception as e:\n+            return f\"Error in getrepr: {e}\"\n \n     def repr_failure(\n         self, excinfo, style=None\n",
+   "edits": [
+    "replaced 8 lines at src/_pytest/nodes.py:355",
+    "replaced 1 lines at src/_pytest/_code/code.py:635",
+    "rewrote src/_pytest/_code/code.py:ExceptionInfo.__repr__"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 3,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 6,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     },
+     {
+      "i": 7,
+      "before": "NameError: name 'INTERNALERROR' is not defined",
+      "after": "NameError: name 'INTERNALERROR' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 16,
+  "prompt_tokens": 87497,
+  "output_tokens": 1129,
+  "seconds": 23.5,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 25.0
+}

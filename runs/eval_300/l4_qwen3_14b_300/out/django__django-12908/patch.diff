@@ -1,0 +1,33 @@
+diff --git a/django/db/models/sql/compiler.py b/django/db/models/sql/compiler.py
+--- a/django/db/models/sql/compiler.py
++++ b/django/db/models/sql/compiler.py
+@@ -43,6 +43,8 @@
+     def setup_query(self):
+         if all(self.query.alias_refcount[a] == 0 for a in self.query.alias_map):
+             self.query.get_initial_alias()
++        if self.query.union_query and self.query.distinct:
++            raise NotSupportedError("distinct() is not supported on union querysets.")
+         self.select, self.klass_info, self.annotation_col_map = self.get_select()
+         self.col_count = len(self.select)
+ 
+@@ -684,6 +686,8 @@
+         This method can alter the tables in the query, and thus it must be
+         called before get_from_clause().
+         """
++        if self.query.union_query:
++            raise NotSupportedError("distinct() is not supported on union querysets.")
+         result = []
+         params = []
+         opts = self.query.get_meta()
+diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py
+--- a/django/db/models/sql/query.py
++++ b/django/db/models/sql/query.py
+@@ -1841,6 +1841,8 @@
+         """
+         Add and resolve the given fields to the query's "distinct on" clause.
+         """
++        if self.union_query:
++            raise NotSupportedError("distinct() is not supported on union querysets.")
+         self.distinct_fields = field_names
+         self.distinct = True
+ 

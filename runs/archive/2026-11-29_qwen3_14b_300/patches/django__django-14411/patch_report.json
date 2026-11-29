@@ -1,0 +1,215 @@
+{
+ "instance_id": "django__django-14411",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-14411/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/contrib/auth/forms.py:ReadOnlyPasswordHashWidget",
+  "django/forms/widgets.py:Widget.id_for_label"
+ ],
+ "paged_in": [],
+ "plan": [
+  "ReadOnlyPasswordHashWidget: Override the `id_for_label` method to return `None`, because the widget does not render a labelable element and thus should not generate an `id` for a label. This prevents the label from having an invalid `for` attribute pointing to a non-existent element.",
+  "ReadOnlyPasswordHashWidget: Ensure that the widget's `__init__` method (if not already present) does not call `super().__init__` in a way that inadvertently sets an `id` that would be used by `id_for_label`. This ensures that no unnecessary `id` is generated for the widget."
+ ],
+ "new_methods": [
+  "django/contrib/auth/forms.py:ReadOnlyPasswordHashWidget.id_for_label",
+  "django/contrib/auth/forms.py:ReadOnlyPasswordHashWidget.Widget"
+ ],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "ReadOnlyPasswordHashWidget",
+    "observed": "The label for ReadOnlyPasswordHashWidget has a 'for' attribute pointing to a non-existent element because the widget does not render a labelable form element.",
+    "expected": "The label for ReadOnlyPasswordHashWidget should not have a 'for' attribute since the widget does not render a labelable form element.",
+    "cause": "The `id_for_label` method in the `ReadOnlyPasswordHashWidget` class is not overridden, and it inherits the `id_for_label` method from the `Widget` class, which generates an `id` for the label even though the widget does not render a labelable form element.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2070,
+    "output_tokens": 23,
+    "seconds": 1.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "ReadOnlyPasswordHashWidget"
+      },
+      "result": "django/contrib/auth/forms.py:ReadOnlyPasswordHashWidget (lines 33-51):\nclass ReadOnlyPasswordHashWidget(forms.Widget):\n    template_name = 'auth/widgets/read_only_password_hash.html'\n    read_only = True\n\n    def get_context(self, name, value, attrs):\n        context = super().get_context(name, value, attrs)\n        summary = []\n        if not value or value.startswith(UNUSABLE_PASSWORD_PREFIX):\n            summary.append({'label': gettext(\"No password set.\")})\n        else:\n            try:\n                hasher = identify_hasher(value)\n            except ValueError:\n                summary.append({'label': gettext(\"Invalid password format or unknown hashing algorithm.\")})\n            else:\n                for key, value_ in hasher.safe_summary(value).items():\n                    summary.append({'label': gettext(key), 'value': value_})\n        context['summary'] = summary\n        return context",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2286,
+    "output_tokens": 151,
+    "seconds": 2.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "expected": "The label for ReadOnlyPasswordHashWidget should not have a 'for' attribute since the widget does not render a labelable form element.",
+       "cause": "The `id_for_label` method in the `ReadOnlyPasswordHashWidget` class is not overridden, and it inherits the `id_for_label` method from the `Widget` class, which generates an `id` for the label even though the widget does not render a labelable form element.",
+       "function": "ReadOnlyPasswordHashWidget",
+       "observed": "The label for ReadOnlyPasswordHashWidget has a 'for' attribute pointing to a non-existent element because the widget does not render a labelable form element."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 2463,
+    "output_tokens": 262,
+    "seconds": 3.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "function": "ReadOnlyPasswordHashWidget",
+       "justification": "The `id_for_label` method is overridden to return `None` to prevent the label from having an invalid 'for' attribute pointing to a non-existent element.",
+       "code": "class ReadOnlyPasswordHashWidget(forms.Widget):\n    template_name = 'auth/widgets/read_only_password_hash.html'\n    read_only = True\n\n    def id_for_label(self, id_):\n        return None\n\n    def get_context(self, name, value, attrs):\n        context = super().get_context(name, value, attrs)\n        summary = []\n        if not value or value.startswith(UNUSABLE_PASSWORD_PREFIX):\n            summary.append({'label': gettext(\"No password set.\")})\n        else:\n            try:\n                hasher = identify_hasher(value)\n            except ValueError:\n                summary.append({'label': gettext(\"Invalid password format or unknown hashing algorithm.\")})\n            else:\n                for key, value_ in hasher.safe_summary(value).items():\n                    summary.append({'label': gettext(key), 'value': value_})\n        context['summary'] = summary\n        return context"
+      },
+      "result": "Done: rewrote django/contrib/auth/forms.py:ReadOnlyPasswordHashWidget. The function now reads:\nclass ReadOnlyPasswordHashWidget(forms.Widget):\n    template_name = 'auth/widgets/read_only_password_hash.html'\n    read_only = True\n\n    def id_for_label(self, id_):\n        return None\n\n    def get_context(self, name, value, attrs):\n        context = super().get_context(name, value, attrs)\n        summary = []\n        if not value or value.startswith(UNUSABLE_PASSWORD_PREFIX):\n            summary.append({'label': gettext(\"No password set.\")})\n        else:\n            try:\n                hasher = identify_hasher(value)\n            except ValueError:\n                summary.append({'label': gettext(\"Invalid password format or unknown hashing algorithm.\")})\n            else:\n                for key, value_ in hasher.safe_summary(value).items():\n                    summary.append({'label': gettext(key), 'value': value_})\n        context['summary'] = summary\n        return context",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 2934,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: The label for a ReadOnlyPasswordHashWidget field should not have a 'for' attribute, since the widget renders as a <div> and does not contain any labelable form element.\nThe label should not have a 'for' attribute, as there is no labelable form element for the widget to reference.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3104,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/contrib/auth/forms.py b/django/contrib/auth/forms.py\n--- a/django/contrib/auth/forms.py\n+++ b/django/contrib/auth/forms.py\n@@ -33,6 +33,9 @@\n class ReadOnlyPasswordHashWidget(forms.Widget):\n     template_name = 'auth/widgets/read_only_password_hash.html'\n     read_only = True\n+\n+    def id_for_label(self, id_):\n+        return None\n \n     def get_context(self, name, value, attrs):\n         context = super().get_context(name, value, attrs)\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/contrib/auth/forms.py b/django/contrib/auth/forms.py\n--- a/django/contrib/auth/forms.py\n+++ b/django/contrib/auth/forms.py\n@@ -33,6 +33,9 @@\n class ReadOnlyPasswordHashWidget(forms.Widget):\n     template_name = 'auth/widgets/read_only_password_hash.html'\n     read_only = True\n+\n+    def id_for_label(self, id_):\n+        return None\n \n     def get_context(self, name, value, attrs):\n         context = super().get_context(name, value, attrs)\n",
+   "edits": [
+    "rewrote django/contrib/auth/forms.py:ReadOnlyPasswordHashWidget"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 13779,
+  "output_tokens": 630,
+  "seconds": 13.4,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 13.5
+}

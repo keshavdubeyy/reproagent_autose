@@ -1,0 +1,212 @@
+{
+ "instance_id": "django__django-13028",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-13028/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/models/sql/query.py:Query.check_filterable",
+  "django/db/models/sql/query.py:Query"
+ ],
+ "paged_in": [],
+ "plan": [
+  "check_filterable: Modify the check_filterable method to skip the 'filterable' check if the expression is a model instance. This prevents the incorrect disallowance of model instances in filter clauses.",
+  "check_filterable: Update the condition to only apply the 'filterable' check to objects that are instances of Expression, not to model instances. This ensures that the check is applied only where intended."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "check_filterable",
+    "observed": "The check_filterable method raises NotSupportedError when the expression has a 'filterable' attribute set to False, even if the expression is a model instance. This is incorrect because the 'filterable' check should only apply to Expression objects, not model instances.",
+    "expected": "The check_filterable method should only raise NotSupportedError if the expression is an Expression object with 'filterable' set to False. Model instances should be allowed in filter clauses regardless of their 'filterable' attribute.",
+    "cause": "The line 'if not getattr(expression, 'filterable', True):' incorrectly applies the 'filterable' check to model instances. This check should only apply to Expression objects, not model instances.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3756,
+    "output_tokens": 22,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "check_filterable"
+      },
+      "result": "django/db/models/sql/query.py:Query.check_filterable (lines 1125-1134):\n    def check_filterable(self, expression):\n        \"\"\"Raise an error if expression cannot be used in a WHERE clause.\"\"\"\n        if not getattr(expression, 'filterable', True):\n            raise NotSupportedError(\n                expression.__class__.__name__ + ' is disallowed in the filter '\n                'clause.'\n            )\n        if hasattr(expression, 'get_source_expressions'):\n            for expr in expression.get_source_expressions():\n                self.check_filterable(expr)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3905,
+    "output_tokens": 170,
+    "seconds": 2.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "check_filterable",
+       "observed": "The check_filterable method raises NotSupportedError when the expression has a 'filterable' attribute set to False, even if the expression is a model instance. This is incorrect because the 'filterable' check should only apply to Expression objects, not model instances.",
+       "expected": "The check_filterable method should only raise NotSupportedError if the expression is an Expression object with 'filterable' set to False. Model instances should be allowed in filter clauses regardless of their 'filterable' attribute.",
+       "cause": "The line 'if not getattr(expression, 'filterable', True):' incorrectly applies the 'filterable' check to model instances. This check should only apply to Expression objects, not model instances."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4101,
+    "output_tokens": 56,
+    "seconds": 0.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "check_filterable",
+       "old": "        if not getattr(expression, 'filterable', True):",
+       "new": "        if not getattr(expression, 'filterable', True) and isinstance(expression, Expression):"
+      },
+      "result": "Done: replaced 1 lines at django/db/models/sql/query.py:1127. The function now reads:\n    def check_filterable(self, expression):\n        \"\"\"Raise an error if expression cannot be used in a WHERE clause.\"\"\"\n        if not getattr(expression, 'filterable', True) and isinstance(expression, Expression):\n            raise NotSupportedError(\n                expression.__class__.__name__ + ' is disallowed in the filter '\n                'clause.'\n            )\n        if hasattr(expression, 'get_source_expressions'):\n            for expr in expression.get_source_expressions():\n                self.check_filterable(expr)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4291,
+    "output_tokens": 16,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: QuerySet filtering should work normally when using a model instance as a filter value, regardless of the field names on that model instance. The filterable attribute check should only apply to Django Expression objects (like Window functions), not to arbitrary model instances.\nQuerySet filtering sho\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4453,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -1124,7 +1124,7 @@\n \n     def check_filterable(self, expression):\n         \"\"\"Raise an error if expression cannot be used in a WHERE clause.\"\"\"\n-        if not getattr(expression, 'filterable', True):\n+        if not getattr(expression, 'filterable', True) and isinstance(expression, Expression):\n             raise NotSupportedError(\n                 expression.__class__.__name__ + ' is disallowed in the filter '\n                 'clause.'\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/db/models/sql/query.py b/django/db/models/sql/query.py\n--- a/django/db/models/sql/query.py\n+++ b/django/db/models/sql/query.py\n@@ -1124,7 +1124,7 @@\n \n     def check_filterable(self, expression):\n         \"\"\"Raise an error if expression cannot be used in a WHERE clause.\"\"\"\n-        if not getattr(expression, 'filterable', True):\n+        if not getattr(expression, 'filterable', True) and isinstance(expression, Expression):\n             raise NotSupportedError(\n                 expression.__class__.__name__ + ' is disallowed in the filter '\n                 'clause.'\n",
+   "edits": [
+    "replaced 1 lines at django/db/models/sql/query.py:1127"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 22791,
+  "output_tokens": 397,
+  "seconds": 11.8,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 12.9
+}

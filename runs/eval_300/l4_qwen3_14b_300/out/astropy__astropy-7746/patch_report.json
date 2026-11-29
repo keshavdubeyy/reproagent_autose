@@ -1,0 +1,215 @@
+{
+ "instance_id": "astropy__astropy-7746",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/astropy__astropy-7746/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "astropy/wcs/wcs.py:WCS._array_converter._return_list_of_arrays",
+  "astropy/wcs/wcs.py:WCS._array_converter",
+  "astropy/wcs/wcs.py:WCS.wcs_pix2world",
+  "astropy/wcs/wcs.py:WCS"
+ ],
+ "paged_in": [],
+ "plan": [
+  "WCS: Add a check in `wcs_pix2world` to return empty lists/arrays if empty inputs are passed, before calling `_array_converter` to avoid triggering the error in `_return_list_of_arrays`.",
+  "_array_converter: Modify `_array_converter` to handle empty input arrays by checking if any of the input axes are empty and returning empty arrays accordingly before proceeding with the conversion.",
+  "_return_list_of_arrays: Update `_return_list_of_arrays` to check if the input arrays are empty and return empty arrays of the appropriate shape instead of proceeding with the transformation, which would otherwise raise an error."
+ ],
+ "new_methods": [],
+ "statements": 2,
+ "tests_before": 0,
+ "best": 0,
+ "verified": true,
+ "confirmed": true,
+ "verdict": "confirmed",
+ "evidence_lines": 2,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_return_list_of_arrays",
+    "observed": "The function raises InconsistentAxisTypesError when empty lists are passed because it does not handle empty arrays. The line 'output = func(xy, origin)' is responsible for this error as it passes empty arrays to 'func', which is not designed to handle them.",
+    "expected": "The function should check if the input arrays are empty and return empty arrays of the appropriate shape instead of proceeding with the transformation.",
+    "cause": "The function does not handle empty arrays, leading to an error when empty lists are passed. The line 'output = func(xy, origin)' is responsible for this error as it passes empty arrays to 'func', which is not designed to handle them.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": 0,
+  "turns_used": 4,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 5367,
+    "output_tokens": 23,
+    "seconds": 2.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_return_list_of_arrays"
+      },
+      "result": "astropy/wcs/wcs.py:WCS._array_converter._return_list_of_arrays (lines 1214-1231):\n        def _return_list_of_arrays(axes, origin):\n            try:\n                axes = np.broadcast_arrays(*axes)\n            except ValueError:\n                raise ValueError(\n                    \"Coordinate arrays are not broadcastable to each other\")\n\n            xy = np.hstack([x.reshape((x.size, 1)) for x in axes])\n\n            if ra_dec_order and sky == 'input':\n                xy = self._denormalize_sky(xy)\n            output = func(xy, origin)\n            if ra_dec_order and sky == 'output':\n                output = self._normalize_sky(output)\n                return (output[:, 0].reshape(axes[0].shape),\n                        output[:, 1].reshape(axes[0].shape))\n            return [output[:, i].reshape(axes[0].shape)\n                    for i in range(output.shape[1])]",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 5604,
+    "output_tokens": 163,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "_return_list_of_arrays",
+       "observed": "The function raises InconsistentAxisTypesError when empty lists are passed because it does not handle empty arrays. The line 'output = func(xy, origin)' is responsible for this error as it passes empty arrays to 'func', which is not designed to handle them.",
+       "expected": "The function should check if the input arrays are empty and return empty arrays of the appropriate shape instead of proceeding with the transformation.",
+       "cause": "The function does not handle empty arrays, leading to an error when empty lists are passed. The line 'output = func(xy, origin)' is responsible for this error as it passes empty arrays to 'func', which is not designed to handle them."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 5793,
+    "output_tokens": 200,
+    "seconds": 2.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_return_list_of_arrays",
+       "old": "            xy = np.hstack([x.reshape((x.size, 1)) for x in axes])\n\n            if ra_dec_order and sky == 'input':\n                xy = self._denormalize_sky(xy)\n            output = func(xy, origin)",
+       "new": "            # Check if any of the axes are empty\n            if any(np.size(x) == 0 for x in axes):\n                # Return empty lists/arrays of the appropriate shape\n                return [np.empty((0,)) for _ in range(len(axes))]\n\n            xy = np.hstack([x.reshape((x.size, 1)) for x in axes])\n\n            if ra_dec_order and sky == 'input':\n                xy = self._denormalize_sky(xy)\n            output = func(xy, origin)"
+      },
+      "result": "Done: replaced 5 lines at astropy/wcs/wcs.py:1221. The function now reads:\n        def _return_list_of_arrays(axes, origin):\n            try:\n                axes = np.broadcast_arrays(*axes)\n            except ValueError:\n                raise ValueError(\n                    \"Coordinate arrays are not broadcastable to each other\")\n\n            # Check if any of the axes are empty\n            if any(np.size(x) == 0 for x in axes):\n                # Return empty lists/arrays of the appropriate shape\n                return [np.empty((0,)) for _ in range(len(axes))]\n\n            xy = np.hstack([x.reshape((x.size, 1)) for x in axes])\n\n            if ra_dec_order and sky == 'input':\n                xy = self._denormalize_sky(xy)\n            output = func(xy, origin)\n            if ra_dec_order and sky == 'output':\n                output = self._normalize_sky(output)\n                return (output[:, 0].reshape(axes[0].shape),\n                        output[:, 1].reshape(axes[0].shape))\n            return [output[:, i].reshape(axes[0].shape)\n                    for i in range(output.shape[1])]",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 6257,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "FIXED: every line that showed the bug now works and nothing else broke.\n- `wcs.wcs_pix2world([], [], 0)`: now fixed. Before: 'InconsistentAxisTypesError: ERROR 4 in wcsp2s() at line 2647 of file cextern/wcslib/C/wcs.c:\\nncoord and/or nelem inconsistent with the wcsprm.\\n'; after: '[array([], dtype=float64), array([], dtype=float64)]'\n- `wcs.wcs_pix2world([], [], 0)`: now fixed. Before: 'InconsistentAxisTypesError: ERROR 4 in wcsp2s() at line 2647 of file cextern/wcslib/C/wcs.c:\\nncoord and/or nelem inconsistent with the wcsprm.\\n'; after: '[array([], dtype=float64), array([], dtype=float64)]'\nThe report expects: When empty lists or arrays are passed to WCS transformation methods, the methods should return empty lists/arrays of the appropriate shape instead of raising an error.\nWhen empty lists or arrays are passed to WCS transformation methods, the methods should return empty lists/arrays of the appropriate\nCall submit.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 2,
+       "bug_rows": 2,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": true,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "fixed_at_check",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/astropy/wcs/wcs.py b/astropy/wcs/wcs.py\n--- a/astropy/wcs/wcs.py\n+++ b/astropy/wcs/wcs.py\n@@ -1218,6 +1218,11 @@\n                 raise ValueError(\n                     \"Coordinate arrays are not broadcastable to each other\")\n \n+            # Check if any of the axes are empty\n+            if any(np.size(x) == 0 for x in axes):\n+                # Return empty lists/arrays of the appropriate shape\n+                return [np.empty((0,)) for _ in range(len(axes))]\n+\n             xy = np.hstack([x.reshape((x.size, 1)) for x in axes])\n \n             if ra_dec_order and sky == 'input':\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/astropy/wcs/wcs.py b/astropy/wcs/wcs.py\n--- a/astropy/wcs/wcs.py\n+++ b/astropy/wcs/wcs.py\n@@ -1218,6 +1218,11 @@\n                 raise ValueError(\n                     \"Coordinate arrays are not broadcastable to each other\")\n \n+            # Check if any of the axes are empty\n+            if any(np.size(x) == 0 for x in axes):\n+                # Return empty lists/arrays of the appropriate shape\n+                return [np.empty((0,)) for _ in range(len(axes))]\n+\n             xy = np.hstack([x.reshape((x.size, 1)) for x in axes])\n \n             if ra_dec_order and sky == 'input':\n",
+   "edits": [
+    "replaced 5 lines at astropy/wcs/wcs.py:1221"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 2,
+    "broke": 0,
+    "changed": 2,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 2,
+    "bug_rows_fixed": 2,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "InconsistentAxisTypesError: ERROR 4 in wcsp2s() at line 2647 of file cextern/wcslib/C/wcs.c:\nncoord and/or nelem inconsistent with the wcsprm.\n",
+      "after": "[array([], dtype=float64), array([], dtype=float64)]",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     },
+     {
+      "i": 1,
+      "before": "InconsistentAxisTypesError: ERROR 4 in wcsp2s() at line 2647 of file cextern/wcslib/C/wcs.c:\nncoord and/or nelem inconsistent with the wcsprm.\n",
+      "after": "[array([], dtype=float64), array([], dtype=float64)]",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    2,
+    0,
+    0,
+    1
+   ],
+   "verdict": "confirmed"
+  }
+ ],
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 26647,
+  "output_tokens": 571,
+  "seconds": 14.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 19.2
+}

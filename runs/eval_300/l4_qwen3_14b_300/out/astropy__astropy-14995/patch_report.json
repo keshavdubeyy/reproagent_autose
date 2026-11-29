@@ -1,0 +1,242 @@
+{
+ "instance_id": "astropy__astropy-14995",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/astropy__astropy-14995/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "astropy/nddata/mixins/ndarithmetic.py:NDArithmeticMixin._arithmetic_mask",
+  "astropy/nddata/mixins/ndarithmetic.py:NDArithmeticMixin"
+ ],
+ "paged_in": [],
+ "plan": [
+  "NDArithmeticMixin: In the `_arithmetic_mask` method, add a check to handle the case where one operand has a mask and the other does not. Specifically, if one operand has a mask and the other does not, return a copy of the mask that exists. This prevents the `handle_mask` function from being called with `None` as an operand, which is the root cause of the `TypeError`.",
+  "NDArithmeticMixin: Modify the condition in the `_arithmetic_mask` method to ensure that if one operand has a mask and the other does not, the mask from the operand that has one is returned. This ensures that the mask is propagated correctly, as was the case in v5.2."
+ ],
+ "new_methods": [],
+ "statements": 8,
+ "tests_before": 179,
+ "best": 0,
+ "verified": true,
+ "confirmed": true,
+ "verdict": "confirmed",
+ "evidence_lines": 2,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_arithmetic_mask",
+    "observed": "TypeError: unsupported operand type(s) for |: 'int' and 'NoneType' when one operand has a mask and the other does not, due to the method not handling this case.",
+    "expected": "When one operand has a mask and the other does not, the mask from the operand that has one should be returned, similar to v5.2 behavior.",
+    "cause": "The `_arithmetic_mask` method does not handle the case where one operand has a mask and the other does not, leading to a TypeError when attempting to perform a bitwise operation on an integer and `None`.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": 0,
+  "turns_used": 4,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3474,
+    "output_tokens": 22,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_arithmetic_mask"
+      },
+      "result": "astropy/nddata/mixins/ndarithmetic.py:NDArithmeticMixin._arithmetic_mask (lines 485-527):\n    def _arithmetic_mask(self, operation, operand, handle_mask, axis=None, **kwds):\n        \"\"\"\n        Calculate the resulting mask.\n\n        This is implemented as the piecewise ``or`` operation if both have a\n        mask.\n\n        Parameters\n        ----------\n        operation : callable\n            see :meth:`NDArithmeticMixin._arithmetic` parameter description.\n            By default, the ``operation`` will be ignored.\n\n        operand : `NDData`-like instance\n            The second operand wrapped in an instance of the same class as\n            self.\n\n        handle_mask : callable\n            see :meth:`NDArithmeticMixin.add`\n\n        kwds :\n            Additional parameters given to ``handle_mask``.\n\n        Returns\n        -------\n        result_mask : any type\n            If only one mask was present this mask is returned.\n            If neither had a mask ``None`` is returned. Otherwise\n            ``handle_mask`` must create (and copy) the returned mask.\n        \"\"\"\n        # If only one mask is present we need not bother about any type checks\n        if (\n            self.mask is None and operand is not None and operand.mask is None\n        ) or handle_mask is None:\n            return None\n        elif self.mask is None and operand is not None:\n            # Make a copy so there is no reference in the result.\n            return deepcopy(operand.mask)\n        elif operand is None:\n            return deepcopy(self.mask)\n        else:\n            # Now lets calculate the resulting mask (operation enforces copy)\n            return handle_mask(self.mask, operand.mask, **kwds)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3869,
+    "output_tokens": 148,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "_arithmetic_mask",
+       "observed": "TypeError: unsupported operand type(s) for |: 'int' and 'NoneType' when one operand has a mask and the other does not, due to the method not handling this case.",
+       "expected": "When one operand has a mask and the other does not, the mask from the operand that has one should be returned, similar to v5.2 behavior.",
+       "cause": "The `_arithmetic_mask` method does not handle the case where one operand has a mask and the other does not, leading to a TypeError when attempting to perform a bitwise operation on an integer and `None`."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4043,
+    "output_tokens": 179,
+    "seconds": 2.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_arithmetic_mask",
+       "old": "        elif self.mask is None and operand is not None:\n            # Make a copy so there is no reference in the result.\n            return deepcopy(operand.mask)\n        elif operand is None:\n            return deepcopy(self.mask)",
+       "new": "        elif self.mask is None and operand is not None:\n            # Make a copy so there is no reference in the result.\n            return deepcopy(operand.mask)\n        elif operand is None:\n            return deepcopy(self.mask)\n        elif self.mask is not None and operand is not None and operand.mask is None:\n            return deepcopy(self.mask)\n        elif self.mask is None and operand is not None and operand.mask is not None:\n            return deepcopy(operand.mask)"
+      },
+      "result": "Done: replaced 5 lines at astropy/nddata/mixins/ndarithmetic.py:520. The function now reads:\n    def _arithmetic_mask(self, operation, operand, handle_mask, axis=None, **kwds):\n        \"\"\"\n        Calculate the resulting mask.\n\n        This is implemented as the piecewise ``or`` operation if both have a\n        mask.\n\n        Parameters\n        ----------\n        operation : callable\n            see :meth:`NDArithmeticMixin._arithmetic` parameter description.\n            By default, the ``operation`` will be ignored.\n\n        operand : `NDData`-like instance\n            The second operand wrapped in an instance of the same class as\n            self.\n\n        handle_mask : callable\n            see :meth:`NDArithmeticMixin.add`\n\n        kwds :\n            Additional parameters given to ``handle_mask``.\n\n        Returns\n        -------\n        result_mask : any type\n            If only one mask was present this mask is returned.\n            If neither had a mask ``None`` is returned. Otherwise\n            ``handle_mask`` must create (and copy) the returned mask.\n        \"\"\"\n        # If only one mask is present we need not bother about any type checks\n        if (\n            self.mask is None and operand is not None and operand.mask is None\n        ) or handle_mask is None:\n",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4510,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "FIXED: every line that showed the bug now works and nothing else broke.\n- `nref_mask.multiply(nref_nomask, handle_mask=np.bitwise_or).mask`: now fixed. Before: \"TypeError: unsupported operand type(s) for |: 'int' and 'NoneType'\"; after: 'array([[ 0,  1, 64],\\n       [ 8,  0,  1],\\n       [ 2,  1,  0]])'\n- `nref_mask.multiply(1., handle_mask=np.bitwise_or).mask`: now fixed. Before: \"TypeError: unsupported operand type(s) for |: 'int' and 'NoneType'\"; after: 'array([[ 0,  1, 64],\\n       [ 8,  0,  1],\\n       [ 2,  1,  0]])'\nThe report expects: When one operand has a mask and the other does not, the mask from the operand that has one should be propagated to the output, similar to v5.2 behavior.\nWhen one operand has a mask and the other does not, the mask from the operand that has one should be propagated to the output, similar to the behav\nThe 179 existing tests of the edited module still pass.\nCall submit.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 2,
+       "bug_rows": 2,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": true,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "fixed_at_check",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/astropy/nddata/mixins/ndarithmetic.py b/astropy/nddata/mixins/ndarithmetic.py\n--- a/astropy/nddata/mixins/ndarithmetic.py\n+++ b/astropy/nddata/mixins/ndarithmetic.py\n@@ -522,6 +522,10 @@\n             return deepcopy(operand.mask)\n         elif operand is None:\n             return deepcopy(self.mask)\n+        elif self.mask is not None and operand is not None and operand.mask is None:\n+            return deepcopy(self.mask)\n+        elif self.mask is None and operand is not None and operand.mask is not None:\n+            return deepcopy(operand.mask)\n         else:\n             # Now lets calculate the resulting mask (operation enforces copy)\n             return handle_mask(self.mask, operand.mask, **kwds)\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/astropy/nddata/mixins/ndarithmetic.py b/astropy/nddata/mixins/ndarithmetic.py\n--- a/astropy/nddata/mixins/ndarithmetic.py\n+++ b/astropy/nddata/mixins/ndarithmetic.py\n@@ -522,6 +522,10 @@\n             return deepcopy(operand.mask)\n         elif operand is None:\n             return deepcopy(self.mask)\n+        elif self.mask is not None and operand is not None and operand.mask is None:\n+            return deepcopy(self.mask)\n+        elif self.mask is None and operand is not None and operand.mask is not None:\n+            return deepcopy(operand.mask)\n         else:\n             # Now lets calculate the resulting mask (operation enforces copy)\n             return handle_mask(self.mask, operand.mask, **kwds)\n",
+   "edits": [
+    "replaced 5 lines at astropy/nddata/mixins/ndarithmetic.py:520"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 2,
+    "broke": 0,
+    "changed": 2,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 2,
+    "bug_rows_fixed": 2,
+    "tests_run": 179,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "TypeError: unsupported operand type(s) for |: 'int' and 'NoneType'",
+      "after": "array([[ 0,  1, 64],\n       [ 8,  0,  1],\n       [ 2,  1,  0]])",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     },
+     {
+      "i": 2,
+      "before": "ModuleNotFoundError: No module named 'scipy'",
+      "after": "ModuleNotFoundError: No module named 'scipy'"
+     },
+     {
+      "i": 3,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 4,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 5,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 6,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 7,
+      "before": "TypeError: unsupported operand type(s) for |: 'int' and 'NoneType'",
+      "after": "array([[ 0,  1, 64],\n       [ 8,  0,  1],\n       [ 2,  1,  0]])",
+      "was_bug": true,
+      "fixed": true,
+      "changed": true,
+      "bug_gone": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    2,
+    0,
+    0,
+    1
+   ],
+   "verdict": "confirmed"
+  }
+ ],
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 18179,
+  "output_tokens": 552,
+  "seconds": 13.8,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 21.8
+}

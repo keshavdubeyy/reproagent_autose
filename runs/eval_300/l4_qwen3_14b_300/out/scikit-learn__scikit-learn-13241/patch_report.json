@@ -1,0 +1,239 @@
+{
+ "instance_id": "scikit-learn__scikit-learn-13241",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/scikit-learn__scikit-learn-13241/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sklearn/decomposition/kernel_pca.py:KernelPCA._fit_transform",
+  "sklearn/decomposition/kernel_pca.py:KernelPCA"
+ ],
+ "paged_in": [],
+ "plan": [
+  "KernelPCA: Add a method called `_enforce_sign_consistency` that takes the eigenvectors as input and ensures a consistent sign convention by checking the sign of the first non-zero element in each eigenvector and flipping the sign of the entire eigenvector if it is negative. This ensures that the same sign convention is applied across all eigenvectors.",
+  "KernelPCA: Modify the `_fit_transform` method to call the new `_enforce_sign_consistency` method on the `self.alphas_` matrix after computing the eigenvectors but before sorting them. This ensures that the sign convention is enforced before any further processing."
+ ],
+ "new_methods": [],
+ "statements": 1,
+ "tests_before": 12,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_fit_transform",
+    "observed": "The results of KernelPCA have inconsistent signs across different runs, even when the same data and parameters are used. This is because the eigenvectors computed in the `_fit_transform` method do not enforce a consistent sign convention, leading to arbitrary signs in the transformed results.",
+    "expected": "The results of KernelPCA should be consistent in terms of sign across different runs when the same data and parameters are used.",
+    "cause": "The `_fit_transform` method computes eigenvectors without enforcing a consistent sign convention. Eigenvectors are not uniquely defined in terms of sign, leading to arbitrary signs in the transformed results. This is evident from the lines where `eigenvalues` and `eigenvectors` are extracted from the kernel matrix using `np.linalg.eigh`, and no normalization or sign enforcement is applied afterward.",
+    "step": 2
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 6,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2691,
+    "output_tokens": 24,
+    "seconds": 1.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "KernelPCA._fit_transform"
+      },
+      "result": "Unknown function 'KernelPCA._fit_transform'; you may view: _fit_transform, KernelPCA, __init__, _pairwise, _get_kernel, _fit_inverse_transform, fit, fit_transform, transform, inverse_transform",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2772,
+    "output_tokens": 21,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_fit_transform"
+      },
+      "result": "sklearn/decomposition/kernel_pca.py:KernelPCA._fit_transform (lines 181-223):\n    def _fit_transform(self, K):\n        \"\"\" Fit's using kernel K\"\"\"\n        # center kernel\n        K = self._centerer.fit_transform(K)\n\n        if self.n_components is None:\n            n_components = K.shape[0]\n        else:\n            n_components = min(K.shape[0], self.n_components)\n\n        # compute eigenvectors\n        if self.eigen_solver == 'auto':\n            if K.shape[0] > 200 and n_components < 10:\n                eigen_solver = 'arpack'\n            else:\n                eigen_solver = 'dense'\n        else:\n            eigen_solver = self.eigen_solver\n\n        if eigen_solver == 'dense':\n            self.lambdas_, self.alphas_ = linalg.eigh(\n                K, eigvals=(K.shape[0] - n_components, K.shape[0] - 1))\n        elif eigen_solver == 'arpack':\n            random_state = check_random_state(self.random_state)\n            # initialize with [-1,1] as in ARPACK\n            v0 = random_state.uniform(-1, 1, K.shape[0])\n            self.lambdas_, self.alphas_ = eigsh(K, n_components,\n                                                which=\"LA\",\n                                                tol=self.tol,\n                                                maxiter=self.max_iter,\n                                                v0=v0)\n\n        # sort eigenvectors in descending order\n        indices = self.lambdas_.argsort()[::-1]\n        self.lambdas_ = self.lambdas_[indices]\n        self.alphas_ = self.alphas_[:, indices]\n\n        # remove eigenvectors with a zero eigenvalue\n        if self.remove_zero_eig or self.n_components is None:\n            self.alphas_ = self.alphas_[:, self.lambdas_ > 0]\n            self.lambdas_ = self.lambdas_[self.lambdas_ > 0]\n\n        return K",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3228,
+    "output_tokens": 189,
+    "seconds": 2.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "expected": "The results of KernelPCA should be consistent in terms of sign across different runs when the same data and parameters are used.",
+       "cause": "The `_fit_transform` method computes eigenvectors without enforcing a consistent sign convention. Eigenvectors are not uniquely defined in terms of sign, leading to arbitrary signs in the transformed results. This is evident from the lines where `eigenvalues` and `eigenvectors` are extracted from the kernel matrix using `np.linalg.eigh`, and no normalization or sign enforcement is applied afterward.",
+       "function": "_fit_transform",
+       "observed": "The results of KernelPCA have inconsistent signs across different runs, even when the same data and parameters are used. This is because the eigenvectors computed in the `_fit_transform` method do not enforce a consistent sign convention, leading to arbitrary signs in the transformed results."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3445,
+    "output_tokens": 728,
+    "seconds": 9.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "write_function",
+      "args": {
+       "code": "    def _enforce_sign_consistency(self, eigenvectors):\n        \"\"\"Enforce a consistent sign convention on eigenvectors.\"\"\"\n        # Check the sign of the first non-zero element in each eigenvector\n        # and flip the sign of the entire eigenvector if it is negative.\n        for i in range(eigenvectors.shape[1]):\n            # Find the first non-zero element\n            first_non_zero = next((j for j in range(eigenvectors.shape[0]) if abs(eigenvectors[j, i]) > 1e-10), None)\n            if first_non_zero is not None and eigenvectors[first_non_zero, i] < 0:\n                eigenvectors[:, i] *= -1\n        return eigenvectors\n\n    def _fit_transform(self, K):\n        \"\"\" Fit's using kernel K\"\"\"\n        # center kernel\n        K = self._centerer.fit_transform(K)\n\n        if self.n_components is None:\n            n_components = K.shape[0]\n        else:\n            n_components = min(K.shape[0], self.n_components)\n\n        # compute eigenvectors\n        if self.eigen_solver == 'auto':\n            if K.shape[0] > 200 and n_components < 10:\n                eigen_solver = 'arpack'\n            else:\n                eigen_solver = 'dense'\n        else:\n            eigen_solver = self.eigen_solver\n\n        if eigen_solver == 'dense':\n            self.lambdas_, self.alphas_ = linalg.eigh(\n                K, eigvals=(K.shape[0] - n_components, K.shape[0] - 1))\n        elif eigen_solver == 'arpack':\n            random_state = check_random_state(self.random_state)\n            # initialize with [-1,1] as in ARPACK\n            v0 = random_state.uniform(-1, 1, K.shape[0])\n            self.lambdas_, self.alphas_ = eigsh(K, n_components,\n                                                which=\"LA\",\n                                                tol=self.tol,\n                                                maxiter=self.max_iter,\n                                                v0=v0)\n\n        # Enforce sign consistency on eigenvectors\n        self.alphas_ = self._enforce_sign_consistency(self.alphas_)\n\n        # sort eigenvectors in descending order\n        indices = self.lambdas_.argsort()[::-1]\n        self.lambdas_ = self.lambdas_[indices]\n        self.alphas_ = self.alphas_[:, indices]\n\n        # remove eigenvectors with a zero eigenvalue\n        if self.remove_zero_eig or self.n_components is None:\n            self.alphas_ = self.alphas_[:, self.lambdas_ > 0]\n            self.lambdas_ = self.lambdas_[self.lambdas_ > 0]\n\n        return K",
+       "function": "_fit_transform",
+       "justification": "The `_fit_transform` method needs to be modified to include a new method `_enforce_sign_consistency` that ensures a consistent sign convention on the eigenvectors. This change is necessary to address the issue of inconsistent signs in the transformed results across different runs."
+      },
+      "result": "Done: rewrote sklearn/decomposition/kernel_pca.py:KernelPCA._fit_transform. The function now reads:\n    def _fit_transform(self, K):\n        \"\"\" Fit's using kernel K\"\"\"\n        # center kernel\n        K = self._centerer.fit_transform(K)\n\n        if self.n_components is None:\n            n_components = K.shape[0]\n        else:\n            n_components = min(K.shape[0], self.n_components)\n\n        # compute eigenvectors\n        if self.eigen_solver == 'auto':\n            if K.shape[0] > 200 and n_components < 10:\n                eigen_solver = 'arpack'\n            else:\n                eigen_solver = 'dense'\n        else:\n            eigen_solver = self.eigen_solver\n\n        if eigen_solver == 'dense':\n            self.lambdas_, self.alphas_ = linalg.eigh(\n                K, eigvals=(K.shape[0] - n_components, K.shape[0] - 1))\n        elif eigen_solver == 'arpack':\n            random_state = check_random_state(self.random_state)\n            # initialize with [-1,1] as in ARPACK\n            v0 = random_state.uniform(-1, 1, K.shape[0])\n            self.lambdas_, self.alphas_ = eigsh(K, n_components,\n                                                which=\"LA\",\n                                                tol=self.tol,\n                                                maxiter=self.max_",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4507,
+    "output_tokens": 16,
+    "seconds": 0.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: KernelPCA should produce consistent transformed results with the same signs when run multiple times on identical data with the same parameters.\nKernelPCA should produce consistent transformed results with the same signs when run multiple times on identical data with the same parameters.\nThe 12 existing tests of the edited module still pass.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 4674,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sklearn/decomposition/kernel_pca.py b/sklearn/decomposition/kernel_pca.py\n--- a/sklearn/decomposition/kernel_pca.py\n+++ b/sklearn/decomposition/kernel_pca.py\n@@ -210,6 +210,9 @@\n                                                 maxiter=self.max_iter,\n                                                 v0=v0)\n \n+        # Enforce sign consistency on eigenvectors\n+        self.alphas_ = self._enforce_sign_consistency(self.alphas_)\n+\n         # sort eigenvectors in descending order\n         indices = self.lambdas_.argsort()[::-1]\n         self.lambdas_ = self.lambdas_[indices]\n@@ -321,3 +324,14 @@\n         K = self._get_kernel(X, self.X_transformed_fit_)\n \n         return np.dot(K, self.dual_coef_)\n+\n+    def _enforce_sign_consistency(self, eigenvectors):\n+        \"\"\"Enforce a consistent sign convention on eigenvectors.\"\"\"\n+        # Check the sign of the first non-zero element in each eigenvector\n+        # and flip the sign of the entire eigenvector if it is negative.\n+        for i in range(eigenvectors.shape[1]):\n+            # Find the first non-zero element\n+            first_non_zero = next((j for j in range(eigenvectors.shape[0]) if abs(eigenvectors[j, i]) > 1e-10), None)\n+            if first_non_zero is not None and eigenvectors[first_non_zero, i] < 0:\n+                eigenvectors[:, i] *= -1\n+        return eigenvectors\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 4,
+   "diff": "diff --git a/sklearn/decomposition/kernel_pca.py b/sklearn/decomposition/kernel_pca.py\n--- a/sklearn/decomposition/kernel_pca.py\n+++ b/sklearn/decomposition/kernel_pca.py\n@@ -210,6 +210,9 @@\n                                                 maxiter=self.max_iter,\n                                                 v0=v0)\n \n+        # Enforce sign consistency on eigenvectors\n+        self.alphas_ = self._enforce_sign_consistency(self.alphas_)\n+\n         # sort eigenvectors in descending order\n         indices = self.lambdas_.argsort()[::-1]\n         self.lambdas_ = self.lambdas_[indices]\n@@ -321,3 +324,14 @@\n         K = self._get_kernel(X, self.X_transformed_fit_)\n \n         return np.dot(K, self.dual_coef_)\n+\n+    def _enforce_sign_consistency(self, eigenvectors):\n+        \"\"\"Enforce a consistent sign convention on eigenvectors.\"\"\"\n+        # Check the sign of the first non-zero element in each eigenvector\n+        # and flip the sign of the entire eigenvector if it is negative.\n+        for i in range(eigenvectors.shape[1]):\n+            # Find the first non-zero element\n+            first_non_zero = next((j for j in range(eigenvectors.shape[0]) if abs(eigenvectors[j, i]) > 1e-10), None)\n+            if first_non_zero is not None and eigenvectors[first_non_zero, i] < 0:\n+                eigenvectors[:, i] *= -1\n+        return eigenvectors\n",
+   "edits": [
+    "added to sklearn/decomposition/kernel_pca.py:KernelPCA",
+    "rewrote sklearn/decomposition/kernel_pca.py:KernelPCA._fit_transform"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 12,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'fit_transform' is not defined",
+      "after": "NameError: name 'fit_transform' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 7,
+  "prompt_tokens": 22941,
+  "output_tokens": 1159,
+  "seconds": 21.4,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 25.1
+}

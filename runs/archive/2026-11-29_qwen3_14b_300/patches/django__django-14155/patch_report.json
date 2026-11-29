@@ -1,0 +1,247 @@
+{
+ "instance_id": "django__django-14155",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-14155/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/urls/resolvers.py:ResolverMatch.__init__",
+  "django/urls/resolvers.py:ResolverMatch.__repr__",
+  "django/urls/resolvers.py:ResolverMatch"
+ ],
+ "paged_in": [],
+ "plan": [
+  "ResolverMatch: In `__init__`, before assigning `self._func_path`, unwrap `functools.partial` objects from `func` by setting `func = func.func` if `func` is a `functools.partial` instance. This ensures that `self._func_path` reflects the underlying function rather than the `partial` wrapper.",
+  "ResolverMatch: In `__repr__`, modify the string formatting to include the arguments from the `partial` function if `self.func` is a `functools.partial` instance. This will make the `__repr__` output more informative by showing the original function and its pre-supplied arguments."
+ ],
+ "new_methods": [],
+ "statements": 1,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 1,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "ResolverMatch",
+    "observed": "ResolverMatch.__repr__() displays 'functools.partial' without revealing the underlying function or the arguments provided to the partial.",
+    "expected": "ResolverMatch.__repr__() should display the underlying function's path and show any pre-supplied arguments from the partial, making the actual view callback identifiable.",
+    "cause": "In ResolverMatch.__init__(), the code does not unwrap functools.partial objects, leading to self._func_path being set incorrectly. In ResolverMatch.__repr__(), the code assumes that self._func_path contains the correct function path, even when functools.partial is used, resulting in the display of 'functools.partial' instead of the underlying function and its arguments.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 6,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2305,
+    "output_tokens": 21,
+    "seconds": 1.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "ResolverMatch"
+      },
+      "result": "django/urls/resolvers.py:ResolverMatch (lines 32-65):\nclass ResolverMatch:\n    def __init__(self, func, args, kwargs, url_name=None, app_names=None, namespaces=None, route=None, tried=None):\n        self.func = func\n        self.args = args\n        self.kwargs = kwargs\n        self.url_name = url_name\n        self.route = route\n        self.tried = tried\n\n        # If a URLRegexResolver doesn't have a namespace or app_name, it passes\n        # in an empty value.\n        self.app_names = [x for x in app_names if x] if app_names else []\n        self.app_name = ':'.join(self.app_names)\n        self.namespaces = [x for x in namespaces if x] if namespaces else []\n        self.namespace = ':'.join(self.namespaces)\n\n        if not hasattr(func, '__name__'):\n            # A class-based view\n            self._func_path = func.__class__.__module__ + '.' + func.__class__.__name__\n        else:\n            # A function-based view\n            self._func_path = func.__module__ + '.' + func.__name__\n\n        view_path = url_name or self._func_path\n        self.view_name = ':'.join(self.namespaces + [view_path])\n\n    def __getitem__(self, index):\n        return (self.func, self.args, self.kwargs)[index]\n\n    def __repr__(self):\n        return \"ResolverMatch(func=%s, args=%s, kwargs=%s, url_name=%s, app_names=%s, namespaces=%s, route=%s)\" % (\n            self._func_path, self.args, self.kwargs, self.url_name,\n            self.app_names, self.namespaces, self.route,\n        )",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2705,
+    "output_tokens": 161,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "ResolverMatch",
+       "observed": "ResolverMatch.__repr__() displays 'functools.partial' without revealing the underlying function or the arguments provided to the partial.",
+       "expected": "ResolverMatch.__repr__() should display the underlying function's path and show any pre-supplied arguments from the partial, making the actual view callback identifiable.",
+       "cause": "In ResolverMatch.__init__(), the code does not unwrap functools.partial objects, leading to self._func_path being set incorrectly. In ResolverMatch.__repr__(), the code assumes that self._func_path contains the correct function path, even when functools.partial is used, resulting in the display of 'functools.partial' instead of the underlying function and its arguments."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 2892,
+    "output_tokens": 199,
+    "seconds": 2.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "ResolverMatch",
+       "old": "        if not hasattr(func, '__name__'):\n            # A class-based view\n            self._func_path = func.__class__.__module__ + '.' + func.__class__.__name__\n        else:\n            # A function-based view\n            self._func_path = func.__module__ + '.' + func.__name__",
+       "new": "        # Check if func is a functools.partial instance and unwrap it\n        if isinstance(func, functools.partial):\n            func = func.func\n        \n        if not hasattr(func, '__name__'):\n            # A class-based view\n            self._func_path = func.__class__.__module__ + '.' + func.__class__.__name__\n        else:\n            # A function-based view\n            self._func_path = func.__module__ + '.' + func.__name__"
+      },
+      "result": "Done: replaced 6 lines at django/urls/resolvers.py:48. The function now reads:\nclass ResolverMatch:\n    def __init__(self, func, args, kwargs, url_name=None, app_names=None, namespaces=None, route=None, tried=None):\n        self.func = func\n        self.args = args\n        self.kwargs = kwargs\n        self.url_name = url_name\n        self.route = route\n        self.tried = tried\n\n        # If a URLRegexResolver doesn't have a namespace or app_name, it passes\n        # in an empty value.\n        self.app_names = [x for x in app_names if x] if app_names else []\n        self.app_name = ':'.join(self.app_names)\n        self.namespaces = [x for x in namespaces if x] if namespaces else []\n        self.namespace = ':'.join(self.namespaces)\n\n        # Check if func is a functools.partial instance and unwrap it\n        if isinstance(func, functools.partial):\n            func = func.func\n\n        if not hasattr(func, '__name__'):\n            # A class-based view\n            self._func_path = func.__class__.__module__ + '.' + func.__class__.__name__\n        else:\n            # A function-based view\n            self._func_path = func.__module__ + '.' + func.__name__\n\n        view_path = url_name or self._func_path\n        self.view_name = ':'.join(self.namespaces + [view",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3403,
+    "output_tokens": 255,
+    "seconds": 3.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "old": "    def __repr__(self):\n        return \"ResolverMatch(func=%s, args=%s, kwargs=%s, url_name=%s, app_names=%s, namespaces=%s, route=%s)\" % (\n            self._func_path, self.args, self.kwargs, self.url_name,\n            self.app_names, self.namespaces, self.route,\n        )",
+       "function": "ResolverMatch",
+       "new": "    def __repr__(self):\n        # Check if func is a functools.partial instance and include its arguments\n        if isinstance(self.func, functools.partial):\n            func_repr = f\"{self.func.func.__module__}.{self.func.func.__name__}({self.func.args}, {self.func.kwargs})\"\n        else:\n            func_repr = self._func_path\n        \n        return \"ResolverMatch(func=%s, args=%s, kwargs=%s, url_name=%s, app_names=%s, namespaces=%s, route=%s)\" % (\n            func_repr, self.args, self.kwargs, self.url_name,\n            self.app_names, self.namespaces, self.route,\n        )"
+      },
+      "result": "Done: rewrote django/urls/resolvers.py:ResolverMatch.__repr__. The function now reads:\nclass ResolverMatch:\n    def __init__(self, func, args, kwargs, url_name=None, app_names=None, namespaces=None, route=None, tried=None):\n        self.func = func\n        self.args = args\n        self.kwargs = kwargs\n        self.url_name = url_name\n        self.route = route\n        self.tried = tried\n\n        # If a URLRegexResolver doesn't have a namespace or app_name, it passes\n        # in an empty value.\n        self.app_names = [x for x in app_names if x] if app_names else []\n        self.app_name = ':'.join(self.app_names)\n        self.namespaces = [x for x in namespaces if x] if namespaces else []\n        self.namespace = ':'.join(self.namespaces)\n\n        # Check if func is a functools.partial instance and unwrap it\n        if isinstance(func, functools.partial):\n            func = func.func\n\n        if not hasattr(func, '__name__'):\n            # A class-based view\n            self._func_path = func.__class__.__module__ + '.' + func.__class__.__name__\n        else:\n            # A function-based view\n            self._func_path = func.__module__ + '.' + func.__name__\n\n        view_path = url_name or self._func_path\n        self.view_name = ':'.join(self.namespaces + [view",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3971,
+    "output_tokens": 16,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- `repr()`: still raises the same error. Before: 'TypeError: repr() takes exactly one argument (0 given)'; after: 'TypeError: repr() takes exactly one argument (0 given)'\nThe report expects: ResolverMatch.__repr__() should display the underlying function's path and show any pre-supplied arguments from the partial, making the actual view callback identifiable.\nResolverMatch.__repr__() should display the underlying function's path and show any pre-supplied arguments from the partial, maki\nThese lines cannot tell whether your fix works, so they do not count:\n- `repr()`: never runs the code you may edit\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 1,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 4192,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py\n--- a/django/urls/resolvers.py\n+++ b/django/urls/resolvers.py\n@@ -45,6 +45,10 @@\n         self.namespaces = [x for x in namespaces if x] if namespaces else []\n         self.namespace = ':'.join(self.namespaces)\n \n+        # Check if func is a functools.partial instance and unwrap it\n+        if isinstance(func, functools.partial):\n+            func = func.func\n+\n         if not hasattr(func, '__name__'):\n             # A class-based view\n             self._func_path = func.__class__.__module__ + '.' + func.__class__.__name__\n@@ -59,8 +63,14 @@\n         return (self.func, self.args, self.kwargs)[index]\n \n     def __repr__(self):\n+        # Check if func is a functools.partial instance and include its arguments\n+        if isinstance(self.func, functools.partial):\n+            func_repr = f\"{self.func.func.__module__}.{self.func.func.__name__}({self.func.args}, {self.func.kwargs})\"\n+        else:\n+            func_repr = self._func_path\n+\n         return \"ResolverMatch(func=%s, args=%s, kwargs=%s, url_name=%s, app_names=%s, namespaces=%s, route=%s)\" % (\n-            self._func_path, self.args, self.kwargs, self.url_name,\n+            func_repr, self.args, self.kwargs, self.url_name,\n             self.app_names, self.namespaces, self.route,\n         )\n \n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 4,
+   "diff": "diff --git a/django/urls/resolvers.py b/django/urls/resolvers.py\n--- a/django/urls/resolvers.py\n+++ b/django/urls/resolvers.py\n@@ -45,6 +45,10 @@\n         self.namespaces = [x for x in namespaces if x] if namespaces else []\n         self.namespace = ':'.join(self.namespaces)\n \n+        # Check if func is a functools.partial instance and unwrap it\n+        if isinstance(func, functools.partial):\n+            func = func.func\n+\n         if not hasattr(func, '__name__'):\n             # A class-based view\n             self._func_path = func.__class__.__module__ + '.' + func.__class__.__name__\n@@ -59,8 +63,14 @@\n         return (self.func, self.args, self.kwargs)[index]\n \n     def __repr__(self):\n+        # Check if func is a functools.partial instance and include its arguments\n+        if isinstance(self.func, functools.partial):\n+            func_repr = f\"{self.func.func.__module__}.{self.func.func.__name__}({self.func.args}, {self.func.kwargs})\"\n+        else:\n+            func_repr = self._func_path\n+\n         return \"ResolverMatch(func=%s, args=%s, kwargs=%s, url_name=%s, app_names=%s, namespaces=%s, route=%s)\" % (\n-            self._func_path, self.args, self.kwargs, self.url_name,\n+            func_repr, self.args, self.kwargs, self.url_name,\n             self.app_names, self.namespaces, self.route,\n         )\n \n",
+   "edits": [
+    "replaced 6 lines at django/urls/resolvers.py:48",
+    "rewrote django/urls/resolvers.py:ResolverMatch.__repr__"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 1,
+    "wrong": [
+     0
+    ],
+    "bug_rows": 1,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "TypeError: repr() takes exactly one argument (0 given)",
+      "after": "TypeError: repr() takes exactly one argument (0 given)",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -1,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 7,
+  "prompt_tokens": 20776,
+  "output_tokens": 839,
+  "seconds": 16.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 21.3
+}

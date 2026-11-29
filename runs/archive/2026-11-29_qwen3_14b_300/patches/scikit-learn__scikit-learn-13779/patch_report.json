@@ -1,0 +1,248 @@
+{
+ "instance_id": "scikit-learn__scikit-learn-13779",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/scikit-learn__scikit-learn-13779/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sklearn/ensemble/voting.py:_BaseVoting.fit",
+  "sklearn/ensemble/voting.py:_BaseVoting"
+ ],
+ "paged_in": [],
+ "plan": [
+  "_BaseVoting: Add a check in the `fit` method to filter out any `None` estimators before calling `fit` on them. This prevents the `AttributeError` when an estimator is set to `None`.",
+  "_BaseVoting: Modify the line where `self.estimators_` is assigned to ensure that only non-`None` estimators are passed to `_parallel_fit_estimator`, ensuring that `None` estimators are skipped during the fitting process."
+ ],
+ "new_methods": [],
+ "statements": 3,
+ "tests_before": 18,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "fit",
+    "observed": "AttributeError: 'NoneType' object has no attribute 'fit' when an estimator is set to None and `fit` is called on it.",
+    "expected": "The `fit` method should skip any `None` estimators during the fitting process, preventing the `AttributeError`.",
+    "cause": "The `fit` method does not filter out `None` estimators before calling `fit` on them, leading to an `AttributeError` when an estimator is set to `None`.",
+    "step": 2
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 6,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2771,
+    "output_tokens": 23,
+    "seconds": 1.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_BaseVoting.fit"
+      },
+      "result": "Unknown function '_BaseVoting.fit'; you may view: fit, _BaseVoting, named_estimators, _weights_not_none, _predict, set_params, get_params",
+      "code_changed": false,
+      "outcome": "view_unknown"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2842,
+    "output_tokens": 19,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "fit"
+      },
+      "result": "sklearn/ensemble/voting.py:_BaseVoting.fit (lines 63-101):\n    @abstractmethod\n    def fit(self, X, y, sample_weight=None):\n        \"\"\"\n        common fit operations.\n        \"\"\"\n        if self.estimators is None or len(self.estimators) == 0:\n            raise AttributeError('Invalid `estimators` attribute, `estimators`'\n                                 ' should be a list of (string, estimator)'\n                                 ' tuples')\n\n        if (self.weights is not None and\n                len(self.weights) != len(self.estimators)):\n            raise ValueError('Number of `estimators` and weights must be equal'\n                             '; got %d weights, %d estimators'\n                             % (len(self.weights), len(self.estimators)))\n\n        if sample_weight is not None:\n            for name, step in self.estimators:\n                if not has_fit_parameter(step, 'sample_weight'):\n                    raise ValueError('Underlying estimator \\'%s\\' does not'\n                                     ' support sample weights.' % name)\n\n        names, clfs = zip(*self.estimators)\n        self._validate_names(names)\n\n        n_isnone = np.sum([clf is None for _, clf in self.estimators])\n        if n_isnone == len(self.estimators):\n            raise ValueError('All estimators are None. At least one is '\n                             'required!')\n\n        self.estimators_ = Parallel(n_jobs=self.n_jobs)(\n                delayed(_parallel_fit_estimator)(clone(clf), X, y,\n                                                 sample_weight=sample_weight)\n                for clf in clfs if clf is not None)\n\n        self.named_estimators_ = Bunch()\n        for k, e in zip(self.estimators, self.estimators_):\n            self.named_estimators_[k[0]] = e\n        return self",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3240,
+    "output_tokens": 125,
+    "seconds": 1.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The `fit` method does not filter out `None` estimators before calling `fit` on them, leading to an `AttributeError` when an estimator is set to `None`.",
+       "function": "fit",
+       "observed": "AttributeError: 'NoneType' object has no attribute 'fit' when an estimator is set to None and `fit` is called on it.",
+       "expected": "The `fit` method should skip any `None` estimators during the fitting process, preventing the `AttributeError`."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3391,
+    "output_tokens": 222,
+    "seconds": 3.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "fit",
+       "old": "        self.estimators_ = Parallel(n_jobs=self.n_jobs)(\n                delayed(_parallel_fit_estimator)(clone(clf), X, y,\n                                                 sample_weight=sample_weight)\n                for clf in clfs if clf is not None)\n\n        self.named_estimators_ = Bunch()\n        for k, e in zip(self.estimators, self.estimators_):\n            self.named_estimators_[k[0]] = e\n        return self",
+       "new": "        self.estimators_ = Parallel(n_jobs=self.n_jobs)(\n                delayed(_parallel_fit_estimator)(clone(clf), X, y,\n                                                 sample_weight=sample_weight)\n                for clf in clfs if clf is not None)\n\n        self.named_estimators_ = Bunch()\n        for k, e in zip(self.estimators, self.estimators_):\n            if e is not None:\n                self.named_estimators_[k[0]] = e\n        return self"
+      },
+      "result": "Done: replaced 9 lines at sklearn/ensemble/voting.py:93. The function now reads:\n    @abstractmethod\n    def fit(self, X, y, sample_weight=None):\n        \"\"\"\n        common fit operations.\n        \"\"\"\n        if self.estimators is None or len(self.estimators) == 0:\n            raise AttributeError('Invalid `estimators` attribute, `estimators`'\n                                 ' should be a list of (string, estimator)'\n                                 ' tuples')\n\n        if (self.weights is not None and\n                len(self.weights) != len(self.estimators)):\n            raise ValueError('Number of `estimators` and weights must be equal'\n                             '; got %d weights, %d estimators'\n                             % (len(self.weights), len(self.estimators)))\n\n        if sample_weight is not None:\n            for name, step in self.estimators:\n                if not has_fit_parameter(step, 'sample_weight'):\n                    raise ValueError('Underlying estimator \\'%s\\' does not'\n                                     ' support sample weights.' % name)\n\n        names, clfs = zip(*self.estimators)\n        self._validate_names(names)\n\n        n_isnone = np.sum([clf is None for _, clf in self.estimators])\n        if n_isnone == len(self.estimators):",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3885,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: The VotingClassifier should fit successfully when an estimator has been set to None, skipping that estimator during the fitting process.\nThe VotingClassifier should fit successfully, skipping the estimator that was set to None.\nThe 18 existing tests of the edited module still pass.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 4045,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sklearn/ensemble/voting.py b/sklearn/ensemble/voting.py\n--- a/sklearn/ensemble/voting.py\n+++ b/sklearn/ensemble/voting.py\n@@ -97,7 +97,8 @@\n \n         self.named_estimators_ = Bunch()\n         for k, e in zip(self.estimators, self.estimators_):\n-            self.named_estimators_[k[0]] = e\n+            if e is not None:\n+                self.named_estimators_[k[0]] = e\n         return self\n \n     def set_params(self, **params):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 4,
+   "diff": "diff --git a/sklearn/ensemble/voting.py b/sklearn/ensemble/voting.py\n--- a/sklearn/ensemble/voting.py\n+++ b/sklearn/ensemble/voting.py\n@@ -97,7 +97,8 @@\n \n         self.named_estimators_ = Bunch()\n         for k, e in zip(self.estimators, self.estimators_):\n-            self.named_estimators_[k[0]] = e\n+            if e is not None:\n+                self.named_estimators_[k[0]] = e\n         return self\n \n     def set_params(self, **params):\n",
+   "edits": [
+    "replaced 9 lines at sklearn/ensemble/voting.py:93"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 18,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'load_iris' is not defined",
+      "after": "NameError: name 'load_iris' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'voter' is not defined",
+      "after": "NameError: name 'voter' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "NameError: name 'voter' is not defined",
+      "after": "NameError: name 'voter' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 7,
+  "prompt_tokens": 21949,
+  "output_tokens": 554,
+  "seconds": 13.7,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 19.2
+}

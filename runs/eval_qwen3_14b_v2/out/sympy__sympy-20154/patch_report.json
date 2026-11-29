@@ -1,0 +1,137 @@
+{
+ "instance_id": "sympy__sympy-20154",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-20154/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/utilities/iterables.py:partitions",
+  "sympy/utilities/iterables.py:ordered_partitions"
+ ],
+ "paged_in": [],
+ "plan": [
+  "partitions: Modify the line `yield ms` to `yield ms.copy()` to ensure that each yielded dictionary is a distinct object, preventing unintended mutation of previously yielded dictionaries.",
+  "partitions: Modify the line `yield sum(ms.values()), ms` to `yield sum(ms.values()), ms.copy()` to ensure that each yielded dictionary is a distinct object, preventing unintended mutation of previously yielded dictionaries.",
+  "ordered_partitions: Modify the line `yield a[:w + 1]` to `yield list(a[:w + 1])` to ensure that each yielded list is a distinct object, preventing unintended mutation of previously yielded lists.",
+  "ordered_partitions: Modify the line `yield a` to `yield list(a)` in the `elif not sort and x <= m` block to ensure that each yielded list is a distinct object, preventing unintended mutation of previously yielded lists."
+ ],
+ "new_methods": [],
+ "statements": 4,
+ "tests_before": 43,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 2,
+ "tests_frozen": [
+  "259dda1867c9ada2",
+  "3acdfd8d5af90d40"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "partitions",
+    "observed": "The function yields the same dictionary object each time, leading to incorrect results when the partitions are collected into a list, as all entries reference the same mutable object that gets modified in-place between iterations.",
+    "expected": "Each yielded partition should be a distinct dictionary object containing unique values representing that specific partition arrangement.",
+    "cause": "The function reuses the same dictionary object for each yielded partition. This is evident from the line `yield ms` and `yield sum(ms.values()), ms` which yield the same dictionary object each time.",
+    "step": 1
+   },
+   {
+    "function": "ordered_partitions",
+    "observed": "The function yields the same list object each time, leading to incorrect results when the partitions are collected into a list, as all entries reference the same mutable object that gets modified in-place between iterations.",
+    "expected": "Each yielded partition should be a distinct list object containing unique values representing that specific partition arrangement.",
+    "cause": "The function reuses the same list object for each yielded partition. This is evident from the line `yield a[:w + 1]` and `yield a` which yield the same list object each time.",
+    "step": 5
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py\n--- a/sympy/utilities/iterables.py\n+++ b/sympy/utilities/iterables.py\n@@ -1802,9 +1802,9 @@\n         keys.append(r)\n     room = m - q - bool(r)\n     if size:\n-        yield sum(ms.values()), ms\n+        yield sum(ms.values()), ms.copy()\n     else:\n-        yield ms\n+        yield ms.copy()\n \n     while keys != [1]:\n         # Reuse any 1's.\n@@ -1951,7 +1951,7 @@\n             while x <= y:\n                 a[v] = x\n                 a[w] = y\n-                yield a[:w + 1]\n+                yield list(a[:w + 1])\n                 x += 1\n                 y -= 1\n             a[v] = x + y\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 18,
+   "diff": "diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py\n--- a/sympy/utilities/iterables.py\n+++ b/sympy/utilities/iterables.py\n@@ -1802,9 +1802,9 @@\n         keys.append(r)\n     room = m - q - bool(r)\n     if size:\n-        yield sum(ms.values()), ms\n+        yield sum(ms.values()), ms.copy()\n     else:\n-        yield ms\n+        yield ms.copy()\n \n     while keys != [1]:\n         # Reuse any 1's.\n@@ -1951,7 +1951,7 @@\n             while x <= y:\n                 a[v] = x\n                 a[w] = y\n-                yield a[:w + 1]\n+                yield list(a[:w + 1])\n                 x += 1\n                 y -= 1\n             a[v] = x + y\n",
+   "edits": [
+    "replaced 1 lines at sympy/utilities/iterables.py:1807",
+    "replaced 1 lines at sympy/utilities/iterables.py:1805",
+    "replaced 1 lines at sympy/utilities/iterables.py:1954"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 2,
+    "wrong": [
+     2,
+     3
+    ],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 43,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'partitions' is not defined",
+      "after": "NameError: name 'partitions' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'ordered_partitions' is not defined",
+      "after": "NameError: name 'ordered_partitions' is not defined"
+     },
+     {
+      "i": 2,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -2,
+    0,
+    0
+   ],
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 134911,
+  "output_tokens": 950,
+  "seconds": 27.7,
+  "overflow_risk": 3,
+  "shrunk": 3,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 32.0
+}

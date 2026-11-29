@@ -1,0 +1,26 @@
+diff --git a/sympy/geometry/util.py b/sympy/geometry/util.py
+--- a/sympy/geometry/util.py
++++ b/sympy/geometry/util.py
+@@ -565,17 +565,20 @@
+     sympy.core.function.diff: explicitly differentiates wrt symbols
+ 
+     """
++    from sympy import Eq, Derivative
+     if is_sequence(y):
+         dep = set(y)
+         y = y[0]
+-    elif isinstance(y, Symbol):
++    elif isinstance(y, (Symbol, Eq, Function)):
+         dep = {y}
+     else:
+         raise ValueError("expecting x-dependent symbol(s) but got: %s" % y)
+ 
++    if isinstance(eq, Eq):
++        eq = eq.lhs - eq.rhs
+     f = dict([(s, Function(
+         s.name)(x)) for s in eq.free_symbols if s != x and s in dep])
+-    dydx = Function(y.name)(x).diff(x)
++    dydx = Function(y.name)(x).diff(x) if not isinstance(y, Function) else Derivative(y, x)
+     eq = eq.subs(f)
+     derivs = {}
+     for i in range(n):

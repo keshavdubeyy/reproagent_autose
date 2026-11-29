@@ -1,0 +1,214 @@
+{
+ "instance_id": "django__django-16229",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-16229/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/forms/models.py:BaseModelForm._get_validation_exclusions",
+  "django/forms/models.py:BaseModelForm"
+ ],
+ "paged_in": [],
+ "plan": [
+  "BaseModelForm: Modify the `_get_validation_exclusions` method to exclude fields with validation errors from model validation, but ensure that the original user input is preserved in the form data for subsequent submissions.",
+  "BaseModelForm: Remove the logic that excludes fields in `self._errors` from model validation, as this leads to incorrect `_has_changed()` behavior and loss of form data on subsequent submissions.",
+  "BaseModelForm: Ensure that fields with validation errors are not excluded from model validation, allowing `_has_changed()` to correctly compare the original user input with the initial value.",
+  "BaseModelForm: Update the `_get_validation_exclusions` method to only exclude fields that are not on the form, manually excluded via the ModelForm's Meta class, or empty and not required by the form."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_get_validation_exclusions",
+    "observed": "The current code excludes fields that have failed form validation (field in self._errors) from model validation. This leads to incorrect behavior in _has_changed() because the original user input is not preserved in the form data for subsequent submissions.",
+    "expected": "Fields that have failed form validation should not be excluded from model validation. This ensures that the original user input is preserved in the form data for subsequent submissions, allowing _has_changed() to correctly compare the original user input with the initial value.",
+    "cause": "The line 'elif field in self._errors: exclude.add(f.name)' is responsible for the incorrect behavior. This line excludes fields that have failed form validation from model validation, leading to the loss of form data on subsequent submissions.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2608,
+    "output_tokens": 23,
+    "seconds": 1.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_get_validation_exclusions"
+      },
+      "result": "django/forms/models.py:BaseModelForm._get_validation_exclusions (lines 380-423):\n    def _get_validation_exclusions(self):\n        \"\"\"\n        For backwards-compatibility, exclude several types of fields from model\n        validation. See tickets #12507, #12521, #12553.\n        \"\"\"\n        exclude = set()\n        # Build up a list of fields that should be excluded from model field\n        # validation and unique checks.\n        for f in self.instance._meta.fields:\n            field = f.name\n            # Exclude fields that aren't on the form. The developer may be\n            # adding these values to the model after form validation.\n            if field not in self.fields:\n                exclude.add(f.name)\n\n            # Don't perform model validation on fields that were defined\n            # manually on the form and excluded via the ModelForm's Meta\n            # class. See #12901.\n            elif self._meta.fields and field not in self._meta.fields:\n                exclude.add(f.name)\n            elif self._meta.exclude and field in self._meta.exclude:\n                exclude.add(f.name)\n\n            # Exclude fields that failed form validation. There's no need for\n            # the model fields to validate them as well.\n            elif field in self._errors:\n                exclude.add(f.name)\n\n            # Exclude empty fields that are not required by the form, if the\n            # underlying model field is required. This keeps the model field\n            # from raising a required error. Note: don't exclude the field from\n            # validation if the model field allows blanks. If it does, the blank\n            # value may be included in a unique check, so cannot be excluded\n            # from validation.\n            else:\n                form_field = self.fields[field]\n                field_value = self.cleaned_data.get(field)\n                if (\n                    not f.blank\n                    and not form_field.required\n                    and field_value in form_field.empty_values\n                ):\n                    exclude.add(f.name)\n        return exclude",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3053,
+    "output_tokens": 176,
+    "seconds": 2.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "_get_validation_exclusions",
+       "observed": "The current code excludes fields that have failed form validation (field in self._errors) from model validation. This leads to incorrect behavior in _has_changed() because the original user input is not preserved in the form data for subsequent submissions.",
+       "expected": "Fields that have failed form validation should not be excluded from model validation. This ensures that the original user input is preserved in the form data for subsequent submissions, allowing _has_changed() to correctly compare the original user input with the initial value.",
+       "cause": "The line 'elif field in self._errors: exclude.add(f.name)' is responsible for the incorrect behavior. This line excludes fields that have failed form validation from model validation, leading to the loss of form data on subsequent submissions."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3255,
+    "output_tokens": 106,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "            # Exclude fields that failed form validation. There's no need for\n            # the model fields to validate them as well.\n            # Removed this line to prevent incorrect exclusion of fields that have failed validation.\n            # elif field in self._errors:\n            #     exclude.add(f.name)",
+       "function": "_get_validation_exclusions",
+       "old": "            elif field in self._errors:\n                exclude.add(f.name)"
+      },
+      "result": "Done: replaced 2 lines at django/forms/models.py:405. The function now reads:\n    def _get_validation_exclusions(self):\n        \"\"\"\n        For backwards-compatibility, exclude several types of fields from model\n        validation. See tickets #12507, #12521, #12553.\n        \"\"\"\n        exclude = set()\n        # Build up a list of fields that should be excluded from model field\n        # validation and unique checks.\n        for f in self.instance._meta.fields:\n            field = f.name\n            # Exclude fields that aren't on the form. The developer may be\n            # adding these values to the model after form validation.\n            if field not in self.fields:\n                exclude.add(f.name)\n\n            # Don't perform model validation on fields that were defined\n            # manually on the form and excluded via the ModelForm's Meta\n            # class. See #12901.\n            elif self._meta.fields and field not in self._meta.fields:\n                exclude.add(f.name)\n            elif self._meta.exclude and field in self._meta.exclude:\n                exclude.add(f.name)\n\n            # Exclude fields that failed form validation. There's no need for\n            # the model fields to validate them as well.\n            # Exclude fields that f",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3645,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: When submitting the form a second time without modification, the validation error should still be displayed and the entered value should be preserved. The form should recognize that the value has not changed from the initially submitted data and maintain the inline.\nOn the second submit without modi\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3806,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/forms/models.py b/django/forms/models.py\n--- a/django/forms/models.py\n+++ b/django/forms/models.py\n@@ -402,8 +402,11 @@\n \n             # Exclude fields that failed form validation. There's no need for\n             # the model fields to validate them as well.\n-            elif field in self._errors:\n-                exclude.add(f.name)\n+            # Exclude fields that failed form validation. There's no need for\n+            # the model fields to validate them as well.\n+            # Removed this line to prevent incorrect exclusion of fields that have failed validation.\n+            # elif field in self._errors:\n+            #     exclude.add(f.name)\n \n             # Exclude empty fields that are not required by the form, if the\n             # underlying model field is required. This keeps the model field\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/forms/models.py b/django/forms/models.py\n--- a/django/forms/models.py\n+++ b/django/forms/models.py\n@@ -402,8 +402,11 @@\n \n             # Exclude fields that failed form validation. There's no need for\n             # the model fields to validate them as well.\n-            elif field in self._errors:\n-                exclude.add(f.name)\n+            # Exclude fields that failed form validation. There's no need for\n+            # the model fields to validate them as well.\n+            # Removed this line to prevent incorrect exclusion of fields that have failed validation.\n+            # elif field in self._errors:\n+            #     exclude.add(f.name)\n \n             # Exclude empty fields that are not required by the form, if the\n             # underlying model field is required. This keeps the model field\n",
+   "edits": [
+    "replaced 2 lines at django/forms/models.py:405"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 17876,
+  "output_tokens": 558,
+  "seconds": 13.3,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 13.4
+}

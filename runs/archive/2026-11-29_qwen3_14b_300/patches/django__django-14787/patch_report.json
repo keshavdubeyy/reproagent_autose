@@ -1,0 +1,211 @@
+{
+ "instance_id": "django__django-14787",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-14787/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/utils/decorators.py:method_decorator"
+ ],
+ "paged_in": [],
+ "plan": [
+  "method_decorator: Add a check to determine if the decorator returns a functools.partial object, and if so, apply update_wrapper to it to ensure it has the correct metadata attributes like __name__ and __module__.",
+  "method_decorator: Modify the _multi_decorate function (or the logic that applies the decorator) to ensure that if the result of applying the decorator is a functools.partial object, update_wrapper is called on it with the original function as the argument."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "method_decorator",
+    "observed": "The code raises an AttributeError: 'functools.partial' object has no attribute '__name__' when a decorator using @wraps(func) is applied via method_decorator. This is because the wrapper function (a functools.partial object) does not have the expected attributes like __name__ or __module__.",
+    "expected": "The decorated method should have its __name__, __module__, and other wrapper attributes accessible to decorators that use @wraps(func), allowing metadata-preserving decorators to work correctly.",
+    "cause": "The method_decorator function does not handle the case where the wrapper is a functools.partial object, which lacks the standard function attributes like __name__ and __module__.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 1942,
+    "output_tokens": 21,
+    "seconds": 0.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "method_decorator"
+      },
+      "result": "django/utils/decorators.py:method_decorator (lines 53-86):\ndef method_decorator(decorator, name=''):\n    \"\"\"\n    Convert a function decorator into a method decorator\n    \"\"\"\n    # 'obj' can be a class or a function. If 'obj' is a function at the time it\n    # is passed to _dec,  it will eventually be a method of the class it is\n    # defined on. If 'obj' is a class, the 'name' is required to be the name\n    # of the method that will be decorated.\n    def _dec(obj):\n        if not isinstance(obj, type):\n            return _multi_decorate(decorator, obj)\n        if not (name and hasattr(obj, name)):\n            raise ValueError(\n                \"The keyword argument `name` must be the name of a method \"\n                \"of the decorated class: %s. Got '%s' instead.\" % (obj, name)\n            )\n        method = getattr(obj, name)\n        if not callable(method):\n            raise TypeError(\n                \"Cannot decorate '%s' as it isn't a callable attribute of \"\n                \"%s (%s).\" % (name, obj, method)\n            )\n        _wrapper = _multi_decorate(decorator, method)\n        setattr(obj, name, _wrapper)\n        return obj\n\n    # Don't worry about making _dec look similar to a list/tuple as it's rather\n    # meaningless.\n    if not hasattr(decorator, '__iter__'):\n        update_wrapper(_dec, decorator)\n    # Change the name to aid debugging.\n    obj = decorator if hasattr(decorator, '__name__') else decorator.__class__\n    _dec.__name__ = 'method_decorator(%s)' % obj.__name__\n    return _dec",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2349,
+    "output_tokens": 162,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "observed": "The code raises an AttributeError: 'functools.partial' object has no attribute '__name__' when a decorator using @wraps(func) is applied via method_decorator. This is because the wrapper function (a functools.partial object) does not have the expected attributes like __name__ or __module__.",
+       "expected": "The decorated method should have its __name__, __module__, and other wrapper attributes accessible to decorators that use @wraps(func), allowing metadata-preserving decorators to work correctly.",
+       "cause": "The method_decorator function does not handle the case where the wrapper is a functools.partial object, which lacks the standard function attributes like __name__ and __module__.",
+       "function": "method_decorator"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 2537,
+    "output_tokens": 73,
+    "seconds": 1.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "method_decorator",
+       "old": "        _wrapper = _multi_decorate(decorator, method)",
+       "new": "        _wrapper = _multi_decorate(decorator, method)\n        if isinstance(_wrapper, functools.partial):\n            update_wrapper(_wrapper, method)"
+      },
+      "result": "Done: replaced 1 lines at django/utils/decorators.py:75. The function now reads:\ndef method_decorator(decorator, name=''):\n    \"\"\"\n    Convert a function decorator into a method decorator\n    \"\"\"\n    # 'obj' can be a class or a function. If 'obj' is a function at the time it\n    # is passed to _dec,  it will eventually be a method of the class it is\n    # defined on. If 'obj' is a class, the 'name' is required to be the name\n    # of the method that will be decorated.\n    def _dec(obj):\n        if not isinstance(obj, type):\n            return _multi_decorate(decorator, obj)\n        if not (name and hasattr(obj, name)):\n            raise ValueError(\n                \"The keyword argument `name` must be the name of a method \"\n                \"of the decorated class: %s. Got '%s' instead.\" % (obj, name)\n            )\n        method = getattr(obj, name)\n        if not callable(method):\n            raise TypeError(\n                \"Cannot decorate '%s' as it isn't a callable attribute of \"\n                \"%s (%s).\" % (name, obj, method)\n            )\n        _wrapper = _multi_decorate(decorator, method)\n        if isinstance(_wrapper, functools.partial):\n            update_wrapper(_wrapper, method)\n        setattr(obj, name, _wrapper)\n        return obj\n\n    # Don't",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 2925,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: The decorated method should have its __name__, __module__, and other wrapper attributes accessible to decorators that use @wraps(func), allowing metadata-preserving decorators to work correctly.\nThe decorated method should have its `__name__`, `__module__`, and other wrapper attributes accessible, a\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3092,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/utils/decorators.py b/django/utils/decorators.py\n--- a/django/utils/decorators.py\n+++ b/django/utils/decorators.py\n@@ -73,6 +73,8 @@\n                 \"%s (%s).\" % (name, obj, method)\n             )\n         _wrapper = _multi_decorate(decorator, method)\n+        if isinstance(_wrapper, functools.partial):\n+            update_wrapper(_wrapper, method)\n         setattr(obj, name, _wrapper)\n         return obj\n \n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/utils/decorators.py b/django/utils/decorators.py\n--- a/django/utils/decorators.py\n+++ b/django/utils/decorators.py\n@@ -73,6 +73,8 @@\n                 \"%s (%s).\" % (name, obj, method)\n             )\n         _wrapper = _multi_decorate(decorator, method)\n+        if isinstance(_wrapper, functools.partial):\n+            update_wrapper(_wrapper, method)\n         setattr(obj, name, _wrapper)\n         return obj\n \n",
+   "edits": [
+    "replaced 1 lines at django/utils/decorators.py:75"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 13880,
+  "output_tokens": 417,
+  "seconds": 10.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 11.0
+}

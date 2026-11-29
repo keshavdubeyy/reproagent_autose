@@ -1,0 +1,59 @@
+diff --git a/lib/matplotlib/offsetbox.py b/lib/matplotlib/offsetbox.py
+--- a/lib/matplotlib/offsetbox.py
++++ b/lib/matplotlib/offsetbox.py
+@@ -1499,13 +1499,13 @@
+         if not ref_artist.pickable():
+             ref_artist.set_picker(True)
+         self.got_artist = False
+-        self._use_blit = use_blit and self.canvas.supports_blit
++        self._use_blit = use_blit and (self.canvas.supports_blit if self.canvas is not None else False)
+         self.cids = [
+             self.canvas.callbacks._connect_picklable(
+                 'pick_event', self.on_pick),
+             self.canvas.callbacks._connect_picklable(
+                 'button_release_event', self.on_release),
+-        ]
++        ] if self.canvas is not None else []
+ 
+     # A property, not an attribute, to maintain picklability.
+     canvas = property(lambda self: self.ref_artist.figure.canvas)
+@@ -1544,10 +1544,11 @@
+         if self._check_still_parented() and self.got_artist:
+             self.finalize_offset()
+             self.got_artist = False
+-            self.canvas.mpl_disconnect(self._c1)
+-
+-            if self._use_blit:
+-                self.ref_artist.set_animated(False)
++            if self.canvas is not None:
++                self.canvas.mpl_disconnect(self._c1)
++
++                if self._use_blit:
++                    self.ref_artist.set_animated(False)
+ 
+     def _check_still_parented(self):
+         if self.ref_artist.figure is None:
+@@ -1558,14 +1559,15 @@
+ 
+     def disconnect(self):
+         """Disconnect the callbacks."""
+-        for cid in self.cids:
+-            self.canvas.mpl_disconnect(cid)
+-        try:
+-            c1 = self._c1
+-        except AttributeError:
+-            pass
+-        else:
+-            self.canvas.mpl_disconnect(c1)
++        if self.canvas is not None:
++            for cid in self.cids:
++                self.canvas.mpl_disconnect(cid)
++            try:
++                c1 = self._c1
++            except AttributeError:
++                pass
++            else:
++                self.canvas.mpl_disconnect(c1)
+ 
+     def save_offset(self):
+         pass

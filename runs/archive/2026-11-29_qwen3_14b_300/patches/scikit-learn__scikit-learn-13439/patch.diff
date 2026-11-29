@@ -1,0 +1,66 @@
+diff --git a/sklearn/pipeline.py b/sklearn/pipeline.py
+--- a/sklearn/pipeline.py
++++ b/sklearn/pipeline.py
+@@ -235,51 +235,9 @@
+ 
+     # Estimator interface
+ 
+-    def _fit(self, X, y=None, **fit_params):
++    def _fit(self, X, y=None, **fit_params):  # lines 238-282
+         # shallow copy of steps - this should really be steps_
+         self.steps = list(self.steps)
+-        self._validate_steps()
+-        # Setup the memory
+-        memory = check_memory(self.memory)
+-
+-        fit_transform_one_cached = memory.cache(_fit_transform_one)
+-
+-        fit_params_steps = {name: {} for name, step in self.steps
+-                            if step is not None}
+-        for pname, pval in fit_params.items():
+-            step, param = pname.split('__', 1)
+-            fit_params_steps[step][param] = pval
+-        Xt = X
+-        for step_idx, name, transformer in self._iter(with_final=False):
+-            if hasattr(memory, 'location'):
+-                # joblib >= 0.12
+-                if memory.location is None:
+-                    # we do not clone when caching is disabled to
+-                    # preserve backward compatibility
+-                    cloned_transformer = transformer
+-                else:
+-                    cloned_transformer = clone(transformer)
+-            elif hasattr(memory, 'cachedir'):
+-                # joblib < 0.11
+-                if memory.cachedir is None:
+-                    # we do not clone when caching is disabled to
+-                    # preserve backward compatibility
+-                    cloned_transformer = transformer
+-                else:
+-                    cloned_transformer = clone(transformer)
+-            else:
+-                cloned_transformer = clone(transformer)
+-            # Fit or load from cache the current transfomer
+-            Xt, fitted_transformer = fit_transform_one_cached(
+-                cloned_transformer, Xt, y, None,
+-                **fit_params_steps[name])
+-            # Replace the transformer of the step with the fitted
+-            # transformer. This is necessary when loading the transformer
+-            # from the cache.
+-            self.steps[step_idx] = (name, fitted_transformer)
+-        if self._final_estimator == 'passthrough':
+-            return Xt, {}
+-        return Xt, fit_params_steps[self.steps[-1][0]]
+ 
+     def fit(self, X, y=None, **fit_params):
+         """Fit the model
+@@ -560,6 +518,9 @@
+     def _pairwise(self):
+         # check if first estimator expects pairwise input
+         return getattr(self.steps[0][1], '_pairwise', False)
++
++    def __len__(self):
++        return len(self.steps)
+ 
+ 
+ def _name_estimators(estimators):

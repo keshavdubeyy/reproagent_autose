@@ -1,0 +1,215 @@
+{
+ "instance_id": "django__django-12708",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-12708/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/backends/base/schema.py:BaseDatabaseSchemaEditor._delete_composed_index",
+  "django/db/backends/base/schema.py:BaseDatabaseSchemaEditor"
+ ],
+ "paged_in": [],
+ "plan": [
+  "BaseDatabaseSchemaEditor: Modify the `_delete_composed_index` method to differentiate between unique constraints and regular indexes, and only delete the index if it is not a unique constraint.",
+  "BaseDatabaseSchemaEditor: Update the `_delete_composed_index` method to filter out unique constraints before attempting to delete an index, ensuring that only non-unique indexes are deleted.",
+  "BaseDatabaseSchemaEditor: In `_delete_composed_index`, replace the check `if len(constraint_names) != 1:` with logic that allows for multiple constraints, but only deletes the index if it is not a unique constraint.",
+  "BaseDatabaseSchemaEditor: Refactor the `_delete_composed_index` method to first identify and exclude any unique constraints from the list of constraints to be deleted, ensuring that the deletion of an index does not inadvertently remove a unique constraint."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_delete_composed_index",
+    "observed": "The method `_delete_composed_index` assumes that there is exactly one constraint for a given set of fields when attempting to delete an index. This assumption is incorrect, as multiple constraints (e.g., a unique constraint and a non-unique index) can exist on the same fields. The check `if len(constraint_names) != 1:` does not account for the possibility of multiple constraints, leading to a crash when more than one constraint is found. The method does not differentiate between unique constraints and regular indexes, which is a critical oversight when attempting to delete only the index and not the unique constraint.",
+    "expected": "The method should differentiate between unique constraints and regular indexes, and only delete the index if it is not a unique constraint. It should allow for multiple constraints and filter out unique constraints before attempting to delete an index.",
+    "cause": "The line `if len(constraint_names) != 1:` in `_delete_composed_index` does not account for the possibility of multiple constraints, leading to a crash when more than one constraint is found. The method does not differentiate between unique constraints and regular indexes, which is a critical oversight when attempting to delete only the index and not the unique constraint.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3719,
+    "output_tokens": 23,
+    "seconds": 1.6,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_delete_composed_index"
+      },
+      "result": "django/db/backends/base/schema.py:BaseDatabaseSchemaEditor._delete_composed_index (lines 402-416):\n    def _delete_composed_index(self, model, fields, constraint_kwargs, sql):\n        meta_constraint_names = {constraint.name for constraint in model._meta.constraints}\n        meta_index_names = {constraint.name for constraint in model._meta.indexes}\n        columns = [model._meta.get_field(field).column for field in fields]\n        constraint_names = self._constraint_names(\n            model, columns, exclude=meta_constraint_names | meta_index_names,\n            **constraint_kwargs\n        )\n        if len(constraint_names) != 1:\n            raise ValueError(\"Found wrong number (%s) of constraints for %s(%s)\" % (\n                len(constraint_names),\n                model._meta.db_table,\n                \", \".join(columns),\n            ))\n        self.execute(self._delete_constraint_sql(sql, model, constraint_names[0]))",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3950,
+    "output_tokens": 271,
+    "seconds": 3.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "_delete_composed_index",
+       "observed": "The method `_delete_composed_index` assumes that there is exactly one constraint for a given set of fields when attempting to delete an index. This assumption is incorrect, as multiple constraints (e.g., a unique constraint and a non-unique index) can exist on the same fields. The check `if len(constraint_names) != 1:` does not account for the possibility of multiple constraints, leading to a crash when more than one constraint is found. The method does not differentiate between unique constraints and regular indexes, which is a critical oversight when attempting to delete only the index and not the unique constraint.",
+       "expected": "The method should differentiate between unique constraints and regular indexes, and only delete the index if it is not a unique constraint. It should allow for multiple constraints and filter out unique constraints before attempting to delete an index.",
+       "cause": "The line `if len(constraint_names) != 1:` in `_delete_composed_index` does not account for the possibility of multiple constraints, leading to a crash when more than one constraint is found. The method does not differentiate between unique constraints and regular indexes, which is a critical oversight when attempting to delete only the index and not the unique constraint."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4247,
+    "output_tokens": 241,
+    "seconds": 3.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_delete_composed_index",
+       "old": "        if len(constraint_names) != 1:\n            raise ValueError(\"Found wrong number (%s) of constraints for %s(%s)\" % (\n                len(constraint_names),\n                model._meta.db_table,\n                \", \".join(columns),\n            ))",
+       "new": "        # Filter out unique constraints\n        constraint_names = [name for name in constraint_names if not self._is_unique_constraint(model, name)]\n        \n        if len(constraint_names) != 1:\n            raise ValueError(\"Found wrong number (%s) of constraints for %s(%s)\" % (\n                len(constraint_names),\n                model._meta.db_table,\n                \", \".join(columns),\n            ))",
+       "justification": "The current code does not differentiate between unique constraints and regular indexes, leading to a crash when multiple constraints exist. The edit introduces a check to filter out unique constraints before proceeding with the deletion, ensuring that only non-unique indexes are deleted."
+      },
+      "result": "Done: replaced 6 lines at django/db/backends/base/schema.py:410. The function now reads:\n    def _delete_composed_index(self, model, fields, constraint_kwargs, sql):\n        meta_constraint_names = {constraint.name for constraint in model._meta.constraints}\n        meta_index_names = {constraint.name for constraint in model._meta.indexes}\n        columns = [model._meta.get_field(field).column for field in fields]\n        constraint_names = self._constraint_names(\n            model, columns, exclude=meta_constraint_names | meta_index_names,\n            **constraint_kwargs\n        )\n        # Filter out unique constraints\n        constraint_names = [name for name in constraint_names if not self._is_unique_constraint(model, name)]\n\n        if len(constraint_names) != 1:\n            raise ValueError(\"Found wrong number (%s) of constraints for %s(%s)\" % (\n                len(constraint_names),\n                model._meta.db_table,\n                \", \".join(columns),\n            ))\n        self.execute(self._delete_constraint_sql(sql, model, constraint_names[0]))",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4717,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Deleting index_ogether should succeed even when unique_ogether exists on the same fields, removing only the non-unique index while preserving the unique constraint.\nDeleting the `index_together` should succeed without error, preserving the `unique_together` constraint on the same fields.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4880,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py\n--- a/django/db/backends/base/schema.py\n+++ b/django/db/backends/base/schema.py\n@@ -407,6 +407,9 @@\n             model, columns, exclude=meta_constraint_names | meta_index_names,\n             **constraint_kwargs\n         )\n+        # Filter out unique constraints\n+        constraint_names = [name for name in constraint_names if not self._is_unique_constraint(model, name)]\n+\n         if len(constraint_names) != 1:\n             raise ValueError(\"Found wrong number (%s) of constraints for %s(%s)\" % (\n                 len(constraint_names),\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/db/backends/base/schema.py b/django/db/backends/base/schema.py\n--- a/django/db/backends/base/schema.py\n+++ b/django/db/backends/base/schema.py\n@@ -407,6 +407,9 @@\n             model, columns, exclude=meta_constraint_names | meta_index_names,\n             **constraint_kwargs\n         )\n+        # Filter out unique constraints\n+        constraint_names = [name for name in constraint_names if not self._is_unique_constraint(model, name)]\n+\n         if len(constraint_names) != 1:\n             raise ValueError(\"Found wrong number (%s) of constraints for %s(%s)\" % (\n                 len(constraint_names),\n",
+   "edits": [
+    "replaced 6 lines at django/db/backends/base/schema.py:410"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 23571,
+  "output_tokens": 798,
+  "seconds": 17.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 17.9
+}

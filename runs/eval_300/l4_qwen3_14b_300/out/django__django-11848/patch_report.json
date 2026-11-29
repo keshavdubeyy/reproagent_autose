@@ -1,0 +1,212 @@
+{
+ "instance_id": "django__django-11848",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-11848/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/utils/http.py:parse_http_date"
+ ],
+ "paged_in": [],
+ "plan": [
+  "parse_http_date: Replace the hardcoded logic for two-digit years with a calculation based on the current year and the 50-year rule from RFC 7231. Specifically, replace the condition `if year < 70: year += 2000 else: year += 1900` with logic that computes the correct base year based on the current year and the two-digit year value.",
+  "parse_http_date: Import the `datetime` module to get the current year, as it is needed to determine the correct base year for two-digit years according to RFC 7231."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "parse_http_date",
+    "observed": "The code uses a hardcoded cutoff for two-digit years: years 0-69 are mapped to 2000-2069, and years 70-99 are mapped to 1970-1999. This does not account for the current year or the 50-year rule from RFC 7231.",
+    "expected": "Two-digit years should be converted relative to the current year such that a timestamp appearing more than 50 years in the future maps to the most recent year in the past with the same last two digits.",
+    "cause": "The condition `if year < 70: year += 2000 else: year += 1900` is responsible for the incorrect interpretation of two-digit years. This logic does not account for the current year or the 50-year rule from RFC 7231.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2061,
+    "output_tokens": 22,
+    "seconds": 1.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "parse_http_date"
+      },
+      "result": "django/utils/http.py:parse_http_date (lines 158-191):\ndef parse_http_date(date):\n    \"\"\"\n    Parse a date format as specified by HTTP RFC7231 section 7.1.1.1.\n\n    The three formats allowed by the RFC are accepted, even if only the first\n    one is still in widespread use.\n\n    Return an integer expressed in seconds since the epoch, in UTC.\n    \"\"\"\n    # email.utils.parsedate() does the job for RFC1123 dates; unfortunately\n    # RFC7231 makes it mandatory to support RFC850 dates too. So we roll\n    # our own RFC-compliant parsing.\n    for regex in RFC1123_DATE, RFC850_DATE, ASCTIME_DATE:\n        m = regex.match(date)\n        if m is not None:\n            break\n    else:\n        raise ValueError(\"%r is not in a valid HTTP date format\" % date)\n    try:\n        year = int(m.group('year'))\n        if year < 100:\n            if year < 70:\n                year += 2000\n            else:\n                year += 1900\n        month = MONTHS.index(m.group('mon').lower()) + 1\n        day = int(m.group('day'))\n        hour = int(m.group('hour'))\n        min = int(m.group('min'))\n        sec = int(m.group('sec'))\n        result = datetime.datetime(year, month, day, hour, min, sec)\n        return calendar.timegm(result.utctimetuple())\n    except Exception as exc:\n        raise ValueError(\"%r is not a valid date\" % date) from exc",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2452,
+    "output_tokens": 212,
+    "seconds": 2.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "parse_http_date",
+       "observed": "The code uses a hardcoded cutoff for two-digit years: years 0-69 are mapped to 2000-2069, and years 70-99 are mapped to 1970-1999. This does not account for the current year or the 50-year rule from RFC 7231.",
+       "expected": "Two-digit years should be converted relative to the current year such that a timestamp appearing more than 50 years in the future maps to the most recent year in the past with the same last two digits.",
+       "cause": "The condition `if year < 70: year += 2000 else: year += 1900` is responsible for the incorrect interpretation of two-digit years. This logic does not account for the current year or the 50-year rule from RFC 7231."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 2695,
+    "output_tokens": 177,
+    "seconds": 2.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "parse_http_date",
+       "old": "        if year < 100:\n            if year < 70:\n                year += 2000\n            else:\n                year += 1900",
+       "new": "        if year < 100:\n            current_year = datetime.datetime.now().year\n            if year <= current_year - 50:\n                year += 2000\n            else:\n                year += 1900",
+       "justification": "The current logic for interpreting two-digit years is incorrect and does not follow the RFC 7231 rule. The new logic calculates the correct base year based on the current year and the 50-year rule from RFC 7231."
+      },
+      "result": "Done: replaced 5 lines at django/utils/http.py:178. The function now reads:\ndef parse_http_date(date):\n    \"\"\"\n    Parse a date format as specified by HTTP RFC7231 section 7.1.1.1.\n\n    The three formats allowed by the RFC are accepted, even if only the first\n    one is still in widespread use.\n\n    Return an integer expressed in seconds since the epoch, in UTC.\n    \"\"\"\n    # email.utils.parsedate() does the job for RFC1123 dates; unfortunately\n    # RFC7231 makes it mandatory to support RFC850 dates too. So we roll\n    # our own RFC-compliant parsing.\n    for regex in RFC1123_DATE, RFC850_DATE, ASCTIME_DATE:\n        m = regex.match(date)\n        if m is not None:\n            break\n    else:\n        raise ValueError(\"%r is not in a valid HTTP date format\" % date)\n    try:\n        year = int(m.group('year'))\n        if year < 100:\n            current_year = datetime.datetime.now().year\n            if year <= current_year - 50:\n                year += 2000\n            else:\n                year += 1900\n        month = MONTHS.index(m.group('mon').lower()) + 1\n        day = int(m.group('day'))\n        hour = int(m.group('hour'))\n        min = int(m.group('min'))\n        sec = int(m.group('sec'))\n        result = datetime.datetime(year, month, day, hour, min, s",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3240,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Two-digit years should be converted relative to the current year such that a timestamp appearing more than 50 years in the future maps to the most recent year in the past with the same last two digits. For example, in year 2025, year '80' should map to 2080 (since 2080 <= 2025+50), but year '90' sho\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3438,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/utils/http.py b/django/utils/http.py\n--- a/django/utils/http.py\n+++ b/django/utils/http.py\n@@ -176,7 +176,8 @@\n     try:\n         year = int(m.group('year'))\n         if year < 100:\n-            if year < 70:\n+            current_year = datetime.datetime.now().year\n+            if year <= current_year - 50:\n                 year += 2000\n             else:\n                 year += 1900\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/utils/http.py b/django/utils/http.py\n--- a/django/utils/http.py\n+++ b/django/utils/http.py\n@@ -176,7 +176,8 @@\n     try:\n         year = int(m.group('year'))\n         if year < 100:\n-            if year < 70:\n+            current_year = datetime.datetime.now().year\n+            if year <= current_year - 50:\n                 year += 2000\n             else:\n                 year += 1900\n",
+   "edits": [
+    "replaced 5 lines at django/utils/http.py:178"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 15004,
+  "output_tokens": 604,
+  "seconds": 13.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 13.1
+}

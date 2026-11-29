@@ -1,0 +1,303 @@
+{
+ "instance_id": "sympy__sympy-15345",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-15345/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/printing/mathematica.py:MCodePrinter._print_Function",
+  "sympy/printing/mathematica.py:MCodePrinter",
+  "sympy/printing/codeprinter.py:CodePrinter._print_Function",
+  "sympy/printing/rust.py:RustCodePrinter._print_Function",
+  "sympy/printing/mathematica.py:mathematica_code",
+  "sympy/core/symbol.py:symbols"
+ ],
+ "paged_in": [
+  "sympy/printing/codeprinter.py:CodePrinter._print_Function",
+  "sympy/printing/rust.py:RustCodePrinter._print_Function",
+  "sympy/printing/mathematica.py:mathematica_code",
+  "sympy/core/symbol.py:symbols"
+ ],
+ "plan": [
+  "MCodePrinter: Add a special case for the `Max` function in the `known_functions` dictionary to ensure it is printed with square brackets and preserves the original argument order.",
+  "MCodePrinter: Update the `known_functions` dictionary to include a mapping for `Max` that uses a condition that always returns `True` and specifies the string `'Max'` as the Mathematica function name.",
+  "MCodePrinter: Modify the `_print_Function` method to check if the function is `Max` and, if so, use the original argument order instead of relying on `expr.args`, which may be reordered by SymPy.",
+  "MCodePrinter: Replace the line `self.stringify(expr.args, ', ')` with `self.stringify(expr.args, ', ')` when printing `Max`, but ensure that the arguments are not reordered by using `expr.args` directly and not relying on any internal SymPy reordering."
+ ],
+ "new_methods": [],
+ "statements": 8,
+ "tests_before": 10,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 5,
+ "tests_frozen": [
+  "311b543029cd7cb3",
+  "9f15457208359006",
+  "972cc91a5eaa78fb"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_print_Function",
+    "observed": "The function returns 'Max(2, x)' instead of 'Max[x, 2]' when printing the Max function. This is because the current implementation uses 'expr.args' which may be reordered by SymPy, and it uses parentheses instead of square brackets.",
+    "expected": "The function should return 'Max[x, 2]' when printing the Max function, using square brackets and preserving the original argument order.",
+    "cause": "The line 'return \"%s[%s]\" % (mfunc, self.stringify(expr.args, \", \"))' is responsible for the incorrect output. It uses 'expr.args' which may be reordered by SymPy and uses parentheses instead of square brackets.",
+    "step": 1
+   },
+   {
+    "function": "MCodePrinter",
+    "observed": "The `known_functions` dictionary does not have a specific mapping for `Max`, leading to incorrect output when printing `Max`.",
+    "expected": "The `known_functions` dictionary should include a specific mapping for `Max` to ensure it is printed with square brackets and preserves the original argument order.",
+    "cause": "The `_print_Function` method is not correctly handling the `Max` function because the `known_functions` dictionary does not have a specific mapping for `Max`. The current implementation relies on `expr.args` which may be reordered by SymPy, and it does not ensure square brackets are used for `Max`.",
+    "step": 5
+   },
+   {
+    "function": "_print_Function",
+    "observed": "The `known_functions` dictionary does not have a specific mapping for `Max`, leading to incorrect output when printing `Max`.",
+    "expected": "The `known_functions` dictionary should include a specific mapping for `Max` to ensure it is printed with square brackets and preserves the original argument order.",
+    "cause": "The `_print_Function` method is not correctly handling the `Max` function because the `known_functions` dictionary does not have a specific mapping for `Max`. The current implementation relies on `expr.args` which may be reordered by SymPy, and it does not ensure square brackets are used for `Max`.",
+    "step": 9
+   },
+   {
+    "function": "_print_Function",
+    "observed": "The `known_functions` dictionary does not have a specific mapping for `Max`, leading to incorrect output when printing `Max`.",
+    "expected": "The `known_functions` dictionary should include a specific mapping for `Max` to ensure it is printed with square brackets and preserves the original argument order.",
+    "cause": "The `_print_Function` method is not correctly handling the `Max` function because the `known_functions` dictionary does not have a specific mapping for `Max`. The current implementation relies on `expr.args` which may be reordered by SymPy, and it does not ensure square brackets are used for `Max`.",
+    "step": 12
+   },
+   {
+    "function": "_print_Function",
+    "observed": "The `known_functions` dictionary does not have a specific mapping for `Max`, leading to incorrect output when printing `Max`.",
+    "expected": "The `known_functions` dictionary should include a specific mapping for `Max` to ensure it is printed with square brackets and preserves the original argument order.",
+    "cause": "The `_print_Function` method is not correctly handling the `Max` function because the `known_functions` dictionary does not have a specific mapping for `Max`. The current implementation relies on `expr.args` which may be reordered by SymPy, and it does not ensure square brackets are used for `Max`.",
+    "step": 15
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/printing/mathematica.py b/sympy/printing/mathematica.py\n--- a/sympy/printing/mathematica.py\n+++ b/sympy/printing/mathematica.py\n@@ -94,12 +94,16 @@\n     _print_Tuple = _print_list\n \n     def _print_Function(self, expr):\n-        if expr.func.__name__ in self.known_functions:\n-            cond_mfunc = self.known_functions[expr.func.__name__]\n-            for cond, mfunc in cond_mfunc:\n-                if cond(*expr.args):\n-                    return \"%s[%s]\" % (mfunc, self.stringify(expr.args, \", \"))\n-        return expr.func.__name__ + \"[%s]\" % self.stringify(expr.args, \", \")\n+            if expr.func.__name__ in self.known_functions:\n+                cond_mfunc = self.known_functions[expr.func.__name__]\n+                for cond, mfunc in cond_mfunc:\n+                    if cond(*expr.args):\n+                        return \"%s[%s]\" % (mfunc, self.stringify(expr.args, \", \"))\n+            return expr.func.__name__ + \"[%s]\" % self.stringify(expr.args, \", \")\n+\n+            # Special case for Max function\n+            if expr.func.__name__ == 'Max':\n+                return 'Max[%s]' % self.stringify(expr.args, ', ')\n \n     def _print_Integral(self, expr):\n         if len(expr.variables) == 1 and not expr.limits[0][1:]:\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/printing/mathematica.py b/sympy/printing/mathematica.py\n--- a/sympy/printing/mathematica.py\n+++ b/sympy/printing/mathematica.py\n@@ -94,12 +94,16 @@\n     _print_Tuple = _print_list\n \n     def _print_Function(self, expr):\n-        if expr.func.__name__ in self.known_functions:\n-            cond_mfunc = self.known_functions[expr.func.__name__]\n-            for cond, mfunc in cond_mfunc:\n-                if cond(*expr.args):\n-                    return \"%s[%s]\" % (mfunc, self.stringify(expr.args, \", \"))\n-        return expr.func.__name__ + \"[%s]\" % self.stringify(expr.args, \", \")\n+            if expr.func.__name__ in self.known_functions:\n+                cond_mfunc = self.known_functions[expr.func.__name__]\n+                for cond, mfunc in cond_mfunc:\n+                    if cond(*expr.args):\n+                        return \"%s[%s]\" % (mfunc, self.stringify(expr.args, \", \"))\n+            return expr.func.__name__ + \"[%s]\" % self.stringify(expr.args, \", \")\n+\n+            # Special case for Max function\n+            if expr.func.__name__ == 'Max':\n+                return 'Max[%s]' % self.stringify(expr.args, ', ')\n \n     def _print_Integral(self, expr):\n         if len(expr.variables) == 1 and not expr.limits[0][1:]:\n",
+   "edits": [
+    "rewrote sympy/printing/mathematica.py:MCodePrinter._print_Function"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 2,
+    "same_error": 3,
+    "wrong": [
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 10,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "'Max(2, x)'",
+      "after": "'Max(2, x)'",
+      "was_bug": true,
+      "still_observed": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 4,
+      "before": "'Max(2, x)'",
+      "after": "'Max(2, x)'",
+      "was_bug": true,
+      "still_observed": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 7,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -3,
+    -2,
+    0
+   ],
+   "paged_in": [
+    "sympy/printing/codeprinter.py:CodePrinter._print_Function",
+    "sympy/printing/rust.py:RustCodePrinter._print_Function"
+   ]
+  },
+  {
+   "n": 1,
+   "step": 7,
+   "diff": "diff --git a/sympy/printing/mathematica.py b/sympy/printing/mathematica.py\n--- a/sympy/printing/mathematica.py\n+++ b/sympy/printing/mathematica.py\n@@ -62,6 +62,8 @@\n             if not isinstance(v, list):\n                 userfuncs[k] = [(lambda *x: True, v)]\n                 self.known_functions.update(userfuncs)\n+        # Add specific mapping for Max function\n+        self.known_functions['Max'] = [((lambda *args: True), 'Max')]\n \n     doprint = StrPrinter.doprint\n \n@@ -94,12 +96,16 @@\n     _print_Tuple = _print_list\n \n     def _print_Function(self, expr):\n-        if expr.func.__name__ in self.known_functions:\n-            cond_mfunc = self.known_functions[expr.func.__name__]\n-            for cond, mfunc in cond_mfunc:\n-                if cond(*expr.args):\n-                    return \"%s[%s]\" % (mfunc, self.stringify(expr.args, \", \"))\n-        return expr.func.__name__ + \"[%s]\" % self.stringify(expr.args, \", \")\n+            if expr.func.__name__ in self.known_functions:\n+                cond_mfunc = self.known_functions[expr.func.__name__]\n+                for cond, mfunc in cond_mfunc:\n+                    if cond(*expr.args):\n+                        return \"%s[%s]\" % (mfunc, self.stringify(expr.args, \", \"))\n+            return expr.func.__name__ + \"[%s]\" % self.stringify(expr.args, \", \")\n+\n+            # Special case for Max function\n+            if expr.func.__name__ == 'Max':\n+                return 'Max[%s]' % self.stringify(expr.args, ', ')\n \n     def _print_Integral(self, expr):\n         if len(expr.variables) == 1 and not expr.limits[0][1:]:\n",
+   "edits": [
+    "rewrote sympy/printing/mathematica.py:MCodePrinter._print_Function",
+    "replaced 6 lines at sympy/printing/mathematica.py:59"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 2,
+    "same_error": 3,
+    "wrong": [
+     2,
+     4,
+     5,
+     6,
+     7
+    ],
+    "bug_rows": 5,
+    "bug_rows_fixed": 0,
+    "tests_run": 10,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "'Max(2, x)'",
+      "after": "'Max(2, x)'",
+      "was_bug": true,
+      "still_observed": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 4,
+      "before": "'Max(2, x)'",
+      "after": "'Max(2, x)'",
+      "was_bug": true,
+      "still_observed": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 7,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -3,
+    -2,
+    0
+   ],
+   "paged_in": [
+    "sympy/printing/mathematica.py:mathematica_code",
+    "sympy/core/symbol.py:symbols"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 112145,
+  "output_tokens": 2748,
+  "seconds": 49.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 56.8
+}

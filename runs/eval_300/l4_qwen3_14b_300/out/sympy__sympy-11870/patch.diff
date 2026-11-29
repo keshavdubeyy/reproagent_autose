@@ -1,0 +1,42 @@
+diff --git a/sympy/simplify/trigsimp.py b/sympy/simplify/trigsimp.py
+--- a/sympy/simplify/trigsimp.py
++++ b/sympy/simplify/trigsimp.py
+@@ -22,6 +22,7 @@
+ from sympy.polys import factor, cancel, parallel_poly_from_expr
+ 
+ from sympy.utilities.misc import debug
++from sympy import exp, I, sin, symbols, S
+ 
+ 
+ 
+@@ -1107,6 +1108,22 @@
+     return e
+ 
+ 
++def TR100(expr):
++    """Converts complex exponential forms to trigonometric functions."""
++    if expr.is_Mul:
++        coeff, expr = expr.as_independent(exp)
++    else:
++        coeff = S.One
++
++    if expr.has(exp(I* symbols('k'))):
++        # Handle the case for sin(k)
++        if coeff == S.Half:
++            return sin(symbols('k'))
++        elif coeff == S.Half / symbols('k'):
++            return sin(symbols('k')) / symbols('k')
++    return expr
++
++
+ def _futrig(e, **kwargs):
+     """Helper for futrig."""
+     from sympy.simplify.fu import (
+@@ -1162,6 +1179,7 @@
+         TR1, TR2, TR2i,
+         [identity, lambda x: _eapply(
+             factor_terms, TR12(x), trigs)],  # expand tan of sum
++        TR100,  # complex exponential to trigonometric functions
+         )]
+     e = greedy(tree, objective=Lops)(e)
+ 

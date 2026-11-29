@@ -1,0 +1,344 @@
+{
+ "instance_id": "sympy__sympy-20154",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/sympy__sympy-20154/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/utilities/iterables.py:partitions",
+  "sympy/utilities/iterables.py:ordered_partitions"
+ ],
+ "paged_in": [],
+ "plan": [
+  "partitions: Modify the line where `ms` is yielded to create a copy of the dictionary before yielding it. Change `yield ms` to `yield ms.copy()`. This ensures that each yielded dictionary is a distinct object, preventing unintended mutations when the partitions are collected into a list.",
+  "partitions: Modify the line where `sum(ms.values()), ms` is yielded to create a copy of the dictionary before yielding it. Change `yield sum(ms.values()), ms` to `yield sum(ms.values()), ms.copy()`. This ensures that each yielded dictionary is a distinct object, preventing unintended mutations when the partitions are collected into a list.",
+  "ordered_partitions: Modify the line where `a[:w + 1]` is yielded to create a copy of the list before yielding it. Change `yield a[:w + 1]` to `yield list(a[:w + 1])`. This ensures that each yielded list is a distinct object, preventing unintended mutations when the partitions are collected into a list.",
+  "ordered_partitions: Modify the line where `a[:w]` is yielded to create a copy of the list before yielding it. Change `yield a[:w]` to `yield list(a[:w])`. This ensures that each yielded list is a distinct object, preventing unintended mutations when the partitions are collected into a list."
+ ],
+ "new_methods": [],
+ "statements": 2,
+ "tests_before": 43,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "partitions",
+    "observed": "The function yields the same dictionary object each time, leading to incorrect results when collected into a list. For example, list(partitions(6, k=2)) returns a list where all entries are the same dictionary {1: 6}.",
+    "expected": "Each yielded partition should be a distinct dictionary object containing unique values representing that specific partition arrangement.",
+    "cause": "The function reuses the same dictionary object `ms` for each yielded partition. This is evident from the line `yield ms` and `yield sum(ms.values()), ms`, which directly yield the same dictionary object without making a copy.",
+    "step": 1
+   },
+   {
+    "function": "ordered_partitions",
+    "observed": "The function yields the same list object each time, leading to incorrect results when collected into a list. For example, list(ordered_partitions(7, 3)) returns a list where all entries are the same list [1, 1, 1].",
+    "expected": "Each yielded partition should be a distinct list object containing unique values representing that specific partition arrangement.",
+    "cause": "The function reuses the same list object `a` for each yielded partition. This is evident from the lines `yield a[:w + 1]` and `yield a[:w]`, which directly yield slices of the same list object without making a copy.",
+    "step": 5
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 10,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 4163,
+    "output_tokens": 21,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "partitions"
+      },
+      "result": "sympy/utilities/iterables.py:partitions (lines 1696-1847):\ndef partitions(n, m=None, k=None, size=False):\n    \"\"\"Generate all partitions of positive integer, n.\n\n    Parameters\n    ==========\n\n    m : integer (default gives partitions of all sizes)\n        limits number of parts in partition (mnemonic: m, maximum parts)\n    k : integer (default gives partitions number from 1 through n)\n        limits the numbers that are kept in the partition (mnemonic: k, keys)\n    size : bool (default False, only partition is returned)\n        when ``True`` then (M, P) is returned where M is the sum of the\n        multiplicities and P is the generated partition.\n\n    Each partition is represented as a dictionary, mapping an integer\n    to the number of copies of that integer in the partition.  For example,\n    the first partition of 4 returned is {4: 1}, \"4: one of them\".\n\n    Examples\n    ========\n\n    >>> from sympy.utilities.iterables import partitions\n\n    The numbers appearing in the partition (the key of the returned dict)\n    are limited with k:\n\n    >>> for p in partitions(6, k=2):  # doctest: +SKIP\n    ...     print(p)\n    {2: 3}\n    {1: 2, 2: 2}\n    {1: 4, 2: 1}\n    {1: 6}\n\n    The maximum number of parts in the partition (the sum of the values in\n    the returned dict) are limited with m (default value, None, gives\n    partitions from 1 through n):\n\n    >>> for p in partitions(6, m=2):  # doctest: +SKIP\n    ...     print(p)\n    ...\n    {6: 1}\n    {1: 1, 5: 1}\n    {2: 1, 4: 1}\n    {3: 2}\n\n    Note that the _same_ dictionary object is returned each time.\n    This is for speed:  generating each partition goes quickly,\n    taking constant time, independent of n.\n\n    >>> [p for p in partitions(6, k=2)]\n    [{1: 6}, {1: 6}, {1: 6}, {1: 6}]\n\n    If you want to build a list of the returned dictionaries then\n    make a copy of them:\n\n    >>> [p.copy() for p in partitions(6, k=2)]  # doctest: +SKIP\n    [{2: 3}, {1: 2, 2: 2}, {1: 4, 2: 1}, {1: 6}]\n    >>> [(M, p.copy()) for M, p in partitions(6, k=2, size=True)]  # doctest: +SKIP\n    [(3, {2: 3}), (4, {1: 2, 2: 2}), (5, {1: 4, 2: 1}), (6, {1: 6})]\n\n    References\n    ==========\n\n    .. [1] modified from Tim Peter's version to allow for k and m values:\n           http://code.activestate.com/recipes/218332-generator-for-integer-partitions/\n\n    See Also\n    ========\n\n    sympy.combinatorics.partitions.Partition\n    sympy.combinatorics.partitions.IntegerPartition\n\n    \"\"\"\n    if (n <= 0 or\n        m is not None and m < 1 or\n        k is not None and k < 1 or\n        m and k and m*k < n):\n        # the empty set is the only way to handle these inputs\n        # and returning {} to represent it is consistent with\n        # the counting convention, e.g. nT(0) == 1.\n        if size:\n            yield 0, {}\n        else:\n            yield {}\n        return\n\n    if m is None:\n        m = n\n    else:\n        m = min(m, n)\n\n    if n == 0:\n        if size:\n            yield 1, {0: 1}\n        else:\n            yield {0: 1}\n        return\n\n    k = min(k or n, n)\n\n    n, m, k = as_int(n), as_int(m), as_int(k)\n    q, r = divmod(n, k)\n    ms = {k: q}\n    keys = [k]  # ms.keys(), from largest to smallest\n    if r:\n        ms[r] = 1\n        keys.append(r)\n    room = m - q - bool(r)\n    if size:\n        yield sum(ms.values()), ms\n    else:\n        yield ms\n\n    while keys != [1]:\n        # Reuse any 1's.\n        if keys[-1] == 1:\n            del keys[-1]\n            reuse = ms.pop(1)\n            room += reuse\n        else:\n            reuse = 0\n\n        while 1:\n            # Let i be the smallest key larger than 1.  Reuse one\n            # instance of i.\n            i = keys[-1]\n            newcount = ms[i] = ms[i] - 1\n            reuse += i\n            if newcount == 0:\n                del keys[-1], ms[i]\n            room += 1\n\n            # Break the remainder into pieces of size i-1.\n            i -= 1\n            q, r = divmod(reuse, i)\n            need = q + bool(r)\n            if need > room:\n           ",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4797,
+    "output_tokens": 145,
+    "seconds": 2.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "observed": "The function yields the same dictionary object each time, leading to incorrect results when collected into a list. For example, list(partitions(6, k=2)) returns a list where all entries are the same dictionary {1: 6}.",
+       "expected": "Each yielded partition should be a distinct dictionary object containing unique values representing that specific partition arrangement.",
+       "cause": "The function reuses the same dictionary object `ms` for each yielded partition. This is evident from the line `yield ms` and `yield sum(ms.values()), ms`, which directly yield the same dictionary object without making a copy.",
+       "function": "partitions"
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4970,
+    "output_tokens": 35,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "        yield ms.copy()",
+       "function": "partitions",
+       "old": "        yield ms"
+      },
+      "result": "Done: replaced 1 lines at sympy/utilities/iterables.py:1807. The function now reads:\ndef partitions(n, m=None, k=None, size=False):\n    \"\"\"Generate all partitions of positive integer, n.\n\n    Parameters\n    ==========\n\n    m : integer (default gives partitions of all sizes)\n        limits number of parts in partition (mnemonic: m, maximum parts)\n    k : integer (default gives partitions number from 1 through n)\n        limits the numbers that are kept in the partition (mnemonic: k, keys)\n    size : bool (default False, only partition is returned)\n        when ``True`` then (M, P) is returned where M is the sum of the\n        multiplicities and P is the generated partition.\n\n    Each partition is represented as a dictionary, mapping an integer\n    to the number of copies of that integer in the partition.  For example,\n    the first partition of 4 returned is {4: 1}, \"4: one of them\".\n\n    Examples\n    ========\n\n    >>> from sympy.utilities.iterables import partitions\n\n    The numbers appearing in the partition (the key of the returned dict)\n    are limited with k:\n\n    >>> for p in partitions(6, k=2):  # doctest: +SKIP\n    ...     print(p)\n    {2: 3}\n    {1: 2, 2: 2}\n    {1: 4, 2: 1}\n    {1: 6}\n\n    The maximum number of parts in the partition (the sum of the values",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 5350,
+    "output_tokens": 41,
+    "seconds": 0.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "partitions",
+       "new": "        yield sum(ms.values()), ms.copy()",
+       "old": "        yield sum(ms.values()), ms"
+      },
+      "result": "Done: replaced 1 lines at sympy/utilities/iterables.py:1805. The function now reads:\ndef partitions(n, m=None, k=None, size=False):\n    \"\"\"Generate all partitions of positive integer, n.\n\n    Parameters\n    ==========\n\n    m : integer (default gives partitions of all sizes)\n        limits number of parts in partition (mnemonic: m, maximum parts)\n    k : integer (default gives partitions number from 1 through n)\n        limits the numbers that are kept in the partition (mnemonic: k, keys)\n    size : bool (default False, only partition is returned)\n        when ``True`` then (M, P) is returned where M is the sum of the\n        multiplicities and P is the generated partition.\n\n    Each partition is represented as a dictionary, mapping an integer\n    to the number of copies of that integer in the partition.  For example,\n    the first partition of 4 returned is {4: 1}, \"4: one of them\".\n\n    Examples\n    ========\n\n    >>> from sympy.utilities.iterables import partitions\n\n    The numbers appearing in the partition (the key of the returned dict)\n    are limited with k:\n\n    >>> for p in partitions(6, k=2):  # doctest: +SKIP\n    ...     print(p)\n    {2: 3}\n    {1: 2, 2: 2}\n    {1: 4, 2: 1}\n    {1: 6}\n\n    The maximum number of parts in the partition (the sum of the values",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5738,
+    "output_tokens": 20,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "ordered_partitions"
+      },
+      "result": "sympy/utilities/iterables.py:ordered_partitions (lines 1850-1983):\ndef ordered_partitions(n, m=None, sort=True):\n    \"\"\"Generates ordered partitions of integer ``n``.\n\n    Parameters\n    ==========\n\n    m : integer (default None)\n        The default value gives partitions of all sizes else only\n        those with size m. In addition, if ``m`` is not None then\n        partitions are generated *in place* (see examples).\n    sort : bool (default True)\n        Controls whether partitions are\n        returned in sorted order when ``m`` is not None; when False,\n        the partitions are returned as fast as possible with elements\n        sorted, but when m|n the partitions will not be in\n        ascending lexicographical order.\n\n    Examples\n    ========\n\n    >>> from sympy.utilities.iterables import ordered_partitions\n\n    All partitions of 5 in ascending lexicographical:\n\n    >>> for p in ordered_partitions(5):\n    ...     print(p)\n    [1, 1, 1, 1, 1]\n    [1, 1, 1, 2]\n    [1, 1, 3]\n    [1, 2, 2]\n    [1, 4]\n    [2, 3]\n    [5]\n\n    Only partitions of 5 with two parts:\n\n    >>> for p in ordered_partitions(5, 2):\n    ...     print(p)\n    [1, 4]\n    [2, 3]\n\n    When ``m`` is given, a given list objects will be used more than\n    once for speed reasons so you will not see the correct partitions\n    unless you make a copy of each as it is generated:\n\n    >>> [p for p in ordered_partitions(7, 3)]\n    [[1, 1, 1], [1, 1, 1], [1, 1, 1], [2, 2, 2]]\n    >>> [list(p) for p in ordered_partitions(7, 3)]\n    [[1, 1, 5], [1, 2, 4], [1, 3, 3], [2, 2, 3]]\n\n    When ``n`` is a multiple of ``m``, the elements are still sorted\n    but the partitions themselves will be *unordered* if sort is False;\n    the default is to return them in ascending lexicographical order.\n\n    >>> for p in ordered_partitions(6, 2):\n    ...     print(p)\n    [1, 5]\n    [2, 4]\n    [3, 3]\n\n    But if speed is more important than ordering, sort can be set to\n    False:\n\n    >>> for p in ordered_partitions(6, 2, sort=False):\n    ...     print(p)\n    [1, 5]\n    [3, 3]\n    [2, 4]\n\n    References\n    ==========\n\n    .. [1] Generating Integer Partitions, [online],\n        Available: https://jeromekelleher.net/generating-integer-partitions.html\n    .. [2] Jerome Kelleher and Barry O'Sullivan, \"Generating All\n        Partitions: A Comparison Of Two Encodings\", [online],\n        Available: https://arxiv.org/pdf/0909.2331v2.pdf\n    \"\"\"\n    if n < 1 or m is not None and m < 1:\n        # the empty set is the only way to handle these inputs\n        # and returning {} to represent it is consistent with\n        # the counting convention, e.g. nT(0) == 1.\n        yield []\n        return\n\n    if m is None:\n        # The list `a`'s leading elements contain the partition in which\n        # y is the biggest element and x is either the same as y or the\n        # 2nd largest element; v and w are adjacent element indices\n        # to which x and y are being assigned, respectively.\n        a = [1]*n\n        y = -1\n        v = n\n        while v > 0:\n            v -= 1\n            x = a[v] + 1\n            while y >= 2 * x:\n                a[v] = x\n                y -= x\n                v += 1\n            w = v + 1\n            while x <= y:\n                a[v] = x\n                a[w] = y\n                yield a[:w + 1]\n                x += 1\n                y -= 1\n            a[v] = x + y\n            y = a[v] - 1\n            yield a[:w]\n    elif m == 1:\n        yield [n]\n    elif n == m:\n        yield [1]*n\n    else:\n        # recursively generate partitions of size m\n        for b in range(1, n//m + 1):\n            a = [b]*m\n            x = n - b*m\n            if not x:\n                if sort:\n                    yield a\n            elif not sort and x <= m:\n                for ax in ordered_partitions(x, sort=False):\n                    mi = len(ax)\n                    a[-mi:] = [i + b for i in ax]\n                    yield a\n                    a[-mi:] = [b]*mi\n            else:\n                for m",
+      "code_changed": false,
+      "outcome": "view"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 6369,
+    "output_tokens": 153,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The function reuses the same list object `a` for each yielded partition. This is evident from the lines `yield a[:w + 1]` and `yield a[:w]`, which directly yield slices of the same list object without making a copy.",
+       "expected": "Each yielded partition should be a distinct list object containing unique values representing that specific partition arrangement.",
+       "function": "ordered_partitions",
+       "observed": "The function yields the same list object each time, leading to incorrect results when collected into a list. For example, list(ordered_partitions(7, 3)) returns a list where all entries are the same list [1, 1, 1]."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 6551,
+    "output_tokens": 44,
+    "seconds": 0.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "ordered_partitions",
+       "new": "        yield list(a[:w + 1])",
+       "old": "        yield a[:w + 1]"
+      },
+      "result": "Done: replaced 1 lines at sympy/utilities/iterables.py:1954. The function now reads:\ndef ordered_partitions(n, m=None, sort=True):\n    \"\"\"Generates ordered partitions of integer ``n``.\n\n    Parameters\n    ==========\n\n    m : integer (default None)\n        The default value gives partitions of all sizes else only\n        those with size m. In addition, if ``m`` is not None then\n        partitions are generated *in place* (see examples).\n    sort : bool (default True)\n        Controls whether partitions are\n        returned in sorted order when ``m`` is not None; when False,\n        the partitions are returned as fast as possible with elements\n        sorted, but when m|n the partitions will not be in\n        ascending lexicographical order.\n\n    Examples\n    ========\n\n    >>> from sympy.utilities.iterables import ordered_partitions\n\n    All partitions of 5 in ascending lexicographical:\n\n    >>> for p in ordered_partitions(5):\n    ...     print(p)\n    [1, 1, 1, 1, 1]\n    [1, 1, 1, 2]\n    [1, 1, 3]\n    [1, 2, 2]\n    [1, 4]\n    [2, 3]\n    [5]\n\n    Only partitions of 5 with two parts:\n\n    >>> for p in ordered_partitions(5, 2):\n    ...     print(p)\n    [1, 4]\n    [2, 3]\n\n    When ``m`` is given, a given list objects will be used more than\n    once for speed reasons so y",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 6959,
+    "output_tokens": 38,
+    "seconds": 0.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "ordered_partitions",
+       "new": "        yield list(a[:w])",
+       "old": "        yield a[:w]"
+      },
+      "result": "Done: replaced 1 lines at sympy/utilities/iterables.py:1959. The function now reads:\ndef ordered_partitions(n, m=None, sort=True):\n    \"\"\"Generates ordered partitions of integer ``n``.\n\n    Parameters\n    ==========\n\n    m : integer (default None)\n        The default value gives partitions of all sizes else only\n        those with size m. In addition, if ``m`` is not None then\n        partitions are generated *in place* (see examples).\n    sort : bool (default True)\n        Controls whether partitions are\n        returned in sorted order when ``m`` is not None; when False,\n        the partitions are returned as fast as possible with elements\n        sorted, but when m|n the partitions will not be in\n        ascending lexicographical order.\n\n    Examples\n    ========\n\n    >>> from sympy.utilities.iterables import ordered_partitions\n\n    All partitions of 5 in ascending lexicographical:\n\n    >>> for p in ordered_partitions(5):\n    ...     print(p)\n    [1, 1, 1, 1, 1]\n    [1, 1, 1, 2]\n    [1, 1, 3]\n    [1, 2, 2]\n    [1, 4]\n    [2, 3]\n    [5]\n\n    Only partitions of 5 with two parts:\n\n    >>> for p in ordered_partitions(5, 2):\n    ...     print(p)\n    [1, 4]\n    [2, 3]\n\n    When ``m`` is given, a given list objects will be used more than\n    once for speed reasons so y",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 8,
+    "content": "",
+    "prompt_tokens": 7361,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Each yielded partition should be a distinct dictionary/list object containing unique values representing that specific partition arrangement. When collecting partitions into a list, each element should contain the values of its respective partition.\nEach yielded partition should be a distinct dictio\nThe 43 existing tests of the edited module still pass.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 9,
+    "content": "",
+    "prompt_tokens": 7529,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py\n--- a/sympy/utilities/iterables.py\n+++ b/sympy/utilities/iterables.py\n@@ -1802,9 +1802,9 @@\n         keys.append(r)\n     room = m - q - bool(r)\n     if size:\n-        yield sum(ms.values()), ms\n+        yield sum(ms.values()), ms.copy()\n     else:\n-        yield ms\n+        yield ms.copy()\n \n     while keys != [1]:\n         # Reuse any 1's.\n@@ -1951,12 +1951,12 @@\n             while x <= y:\n                 a[v] = x\n                 a[w] = y\n-                yield a[:w + 1]\n+                yield list(a[:w + 1])\n                 x += 1\n                 y -= 1\n             a[v] = x + y\n             y = a[v] - 1\n-            yield a[:w]\n+            yield list(a[:w])\n     elif m == 1:\n         yield [n]\n     elif n == m:\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 8,
+   "diff": "diff --git a/sympy/utilities/iterables.py b/sympy/utilities/iterables.py\n--- a/sympy/utilities/iterables.py\n+++ b/sympy/utilities/iterables.py\n@@ -1802,9 +1802,9 @@\n         keys.append(r)\n     room = m - q - bool(r)\n     if size:\n-        yield sum(ms.values()), ms\n+        yield sum(ms.values()), ms.copy()\n     else:\n-        yield ms\n+        yield ms.copy()\n \n     while keys != [1]:\n         # Reuse any 1's.\n@@ -1951,12 +1951,12 @@\n             while x <= y:\n                 a[v] = x\n                 a[w] = y\n-                yield a[:w + 1]\n+                yield list(a[:w + 1])\n                 x += 1\n                 y -= 1\n             a[v] = x + y\n             y = a[v] - 1\n-            yield a[:w]\n+            yield list(a[:w])\n     elif m == 1:\n         yield [n]\n     elif n == m:\n",
+   "edits": [
+    "replaced 1 lines at sympy/utilities/iterables.py:1807",
+    "replaced 1 lines at sympy/utilities/iterables.py:1805",
+    "replaced 1 lines at sympy/utilities/iterables.py:1954",
+    "replaced 1 lines at sympy/utilities/iterables.py:1959"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 43,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "NameError: name 'partitions' is not defined",
+      "after": "NameError: name 'partitions' is not defined"
+     },
+     {
+      "i": 1,
+      "before": "NameError: name 'ordered_partitions' is not defined",
+      "after": "NameError: name 'ordered_partitions' is not defined"
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 11,
+  "prompt_tokens": 62852,
+  "output_tokens": 863,
+  "seconds": 15.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 17.8
+}

@@ -1,0 +1,67 @@
+diff --git a/lib/matplotlib/cm.py b/lib/matplotlib/cm.py
+--- a/lib/matplotlib/cm.py
++++ b/lib/matplotlib/cm.py
+@@ -403,15 +403,14 @@
+         self.callbacks = cbook.CallbackRegistry(signals=["changed"])
+ 
+     def _scale_norm(self, norm, vmin, vmax):
+-        """
+-        Helper for initial scaling.
+-
+-        Used by public functions that create a ScalarMappable and support
+-        parameters *vmin*, *vmax* and *norm*. This makes sure that a *norm*
+-        will take precedence over *vmin*, *vmax*.
+-
+-        Note that this method does not set the norm.
+-        """
++        """Helper for initial scaling."""
++
++        # If a norm is provided, use it directly and ignore vmin/vmax
++        if norm is not None:
++            self.set_norm(norm)
++            return
++
++        # If vmin or vmax are provided, set them and ensure norm is not a Normalize instance
+         if vmin is not None or vmax is not None:
+             self.set_clim(vmin, vmax)
+             if isinstance(norm, colors.Normalize):
+@@ -420,7 +419,7 @@
+                     "vmin/vmax is not supported.  Please pass vmin/vmax "
+                     "directly to the norm when creating it.")
+ 
+-        # always resolve the autoscaling so we have concrete limits
++        # Always resolve the autoscaling so we have concrete limits
+         # rather than deferring to draw time.
+         self.autoscale_None()
+ 
+diff --git a/lib/matplotlib/colors.py b/lib/matplotlib/colors.py
+--- a/lib/matplotlib/colors.py
++++ b/lib/matplotlib/colors.py
+@@ -1362,7 +1362,6 @@
+ 
+     def autoscale(self, A):
+         """Set *vmin*, *vmax* to min, max of *A*."""
+-        self.vmin = self.vmax = None
+         self.autoscale_None(A)
+ 
+     def autoscale_None(self, A):
+@@ -1374,8 +1373,8 @@
+             self.vmax = A.max()
+ 
+     def scaled(self):
+-        """Return whether vmin and vmax are set."""
+-        return self.vmin is not None and self.vmax is not None
++        """Return whether vmin and vmax are set and valid."""
++        return self.vmin is not None and self.vmax is not None and self.vmin <= self.vmax
+ 
+ 
+ class TwoSlopeNorm(Normalize):
+@@ -1703,6 +1702,8 @@
+         def inverse(self, value):
+             if not self.scaled():
+                 raise ValueError("Not invertible until scaled")
++            if self.vmin is None or self.vmax is None:
++                raise ValueError("vmin and vmax must be set")
+             if self.vmin > self.vmax:
+                 raise ValueError("vmin must be less or equal to vmax")
+             t_vmin, t_vmax = self._trf.transform([self.vmin, self.vmax])

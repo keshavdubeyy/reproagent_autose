@@ -1,0 +1,118 @@
+diff --git a/django/utils/feedgenerator.py b/django/utils/feedgenerator.py
+--- a/django/utils/feedgenerator.py
++++ b/django/utils/feedgenerator.py
+@@ -57,7 +57,7 @@
+ 
+ 
+ class SyndicationFeed:
+-    "Base class for all syndication feeds. Subclasses should provide write()"
++    """Base class for all syndication feeds. Subclasses should provide write()"""
+     def __init__(self, title, link, description, language=None, author_email=None,
+                  author_name=None, author_link=None, subtitle=None, categories=None,
+                  feed_url=None, feed_copyright=None, feed_guid=None, ttl=None, **kwargs):
+@@ -117,51 +117,36 @@
+         return len(self.items)
+ 
+     def root_attributes(self):
+-        """
+-        Return extra attributes to place on the root (i.e. feed/channel) element.
+-        Called from write().
+-        """
++        """Return extra attributes to place on the root (i.e. feed/channel) element. Called from write()."""
+         return {}
+ 
+     def add_root_elements(self, handler):
+-        """
+-        Add elements in the root (i.e. feed/channel) element. Called
+-        from write().
+-        """
++        """Add elements in the root (i.e. feed/channel) element. Called
++        from write()."""
+         pass
+ 
+     def item_attributes(self, item):
+-        """
+-        Return extra attributes to place on each item (i.e. item/entry) element.
+-        """
++        """Return extra attributes to place on each item (i.e. item/entry) element."""
+         return {}
+ 
+     def add_item_elements(self, handler, item):
+-        """
+-        Add elements on each item (i.e. item/entry) element.
+-        """
++        """Add elements on each item (i.e. item/entry) element."""
+         pass
+ 
+     def write(self, outfile, encoding):
+-        """
+-        Output the feed in the given encoding to outfile, which is a file-like
+-        object. Subclasses should override this.
+-        """
++        """Output the feed in the given encoding to outfile, which is a file-like
++        object. Subclasses should override this."""
+         raise NotImplementedError('subclasses of SyndicationFeed must provide a write() method')
+ 
+     def writeString(self, encoding):
+-        """
+-        Return the feed in the given encoding as a string.
+-        """
++        """Return the feed in the given encoding as a string."""
+         s = StringIO()
+         self.write(s, encoding)
+         return s.getvalue()
+ 
+     def latest_post_date(self):
+-        """
+-        Return the latest item's pubdate or updateddate. If no items
+-        have either of these attributes this return the current UTC date/time.
+-        """
++        """Return the latest item's pubdate or updateddate. If no items
++        have either of these attributes this return the current UTC date/time."""
+         latest_date = None
+         date_keys = ('updateddate', 'pubdate')
+ 
+@@ -174,6 +159,43 @@
+ 
+         # datetime.now(tz=utc) is slower, as documented in django.utils.timezone.now
+         return latest_date or datetime.datetime.utcnow().replace(tzinfo=utc)
++
++    def item_comments(self, item):
++        """Return the comments for the given item."""
++        return item.get('comments')
++
++    def _add_item_to_feed(self, handler, item):
++        """Add an item to the feed."""
++        handler.addQuickElement('title', item['title'])
++        handler.addQuickElement('link', item['link'])
++        handler.addQuickElement('description', item['description'])
++        if item.get('comments'):
++            handler.addQuickElement('comments', item['comments'])
++        if item.get('author_email'):
++            handler.addQuickElement('author_email', item['author_email'])
++        if item.get('author_name'):
++            handler.addQuickElement('author_name', item['author_name'])
++        if item.get('author_link'):
++            handler.addQuickElement('author_link', item['author_link'])
++        if item.get('pubdate'):
++            handler.addQuickElement('pubDate', item['pubdate'].strftime('%a, %d %b %Y %H:%M:%S +0000'))
++        if item.get('updateddate'):
++            handler.addQuickElement('updated', item['updateddate'].strftime('%Y-%m-%dT%H:%M:%SZ'))
++        if item.get('unique_id'):
++            handler.addQuickElement('guid', item['unique_id'], item['unique_id_is_permalink'])
++        if item.get('categories'):
++            for category in item['categories']:
++                handler.addQuickElement('category', category)
++        if item.get('item_copyright'):
++            handler.addQuickElement('copyright', item['item_copyright'])
++        if item.get('ttl'):
++            handler.addQuickElement('ttl', item['ttl'])
++        if item.get('enclosures'):
++            for enclosure in item['enclosures']:
++                handler.addQuickElement('enclosure', enclosure.url, {'length': str(enclosure.length), 'type': enclosure.mime_type})
++        for key, value in item.items():
++            if key not in ['title', 'link', 'description', 'author_email', 'author_name', 'author_link', 'pubdate', 'updateddate', 'comments', 'unique_id', 'unique_id_is_permalink', 'categories', 'item_copyright', 'ttl', 'enclosures']:
++                handler.addQuickElement(key, value)
+ 
+ 
+ class Enclosure:

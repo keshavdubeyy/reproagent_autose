@@ -1,0 +1,287 @@
+{
+ "instance_id": "django__django-16816",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-16816/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/contrib/admin/utils.py:_get_non_gfk_field",
+  "django/contrib/admin/options.py:ModelAdmin.__init__",
+  "django/contrib/admin/utils.py:label_for_field"
+ ],
+ "paged_in": [],
+ "plan": [
+  "label_for_field: Add a check at the beginning of the function to validate that the field exists on the model or in the admin before proceeding. This will prevent runtime errors when invalid fields are used in list_display.",
+  "label_for_field: Modify the try-except block to catch FieldDoesNotExist earlier and raise a more descriptive error message, ensuring that invalid fields in list_display are caught during registration rather than at runtime.",
+  "label_for_field: Add a check for reverse relations with custom related_name and ensure they are handled correctly, preventing errors when resolving fields during runtime.",
+  "get_model_perms: Add a validation step in ModelAdmin.__init__ to check that all fields in list_display exist on the model or are valid admin methods, preventing invalid fields from being silently accepted."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "label_for_field",
+    "observed": "The function does not validate the existence of the field during registration, leading to an AttributeError at runtime when an invalid field is used in list_display.",
+    "expected": "The function should validate the existence of the field during registration to prevent runtime errors.",
+    "cause": "The try-except block in the function does not catch FieldDoesNotExist earlier and raise a more descriptive error message, ensuring that invalid fields in list_display are caught during registration rather than at runtime.",
+    "step": 1
+   },
+   {
+    "function": "_get_non_gfk_field",
+    "observed": "The function does not check for the existence of the field before attempting to get it, leading to a FieldDoesNotExist exception when an invalid field is used in list_display.",
+    "expected": "The function should check for the existence of the field before attempting to get it to prevent runtime errors.",
+    "cause": "The function _get_non_gfk_field does not check for the existence of the field before attempting to get it, leading to a FieldDoesNotExist exception when an invalid field is used in list_display.",
+    "step": 4
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 8,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3820,
+    "output_tokens": 22,
+    "seconds": 1.7,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "label_for_field"
+      },
+      "result": "django/contrib/admin/utils.py:label_for_field (lines 340-402):\ndef label_for_field(name, model, model_admin=None, return_attr=False, form=None):\n    \"\"\"\n    Return a sensible label for a field name. The name can be a callable,\n    property (but not created with @property decorator), or the name of an\n    object's attribute, as well as a model field. If return_attr is True, also\n    return the resolved attribute (which could be a callable). This will be\n    None if (and only if) the name refers to a field.\n    \"\"\"\n    attr = None\n    try:\n        field = _get_non_gfk_field(model._meta, name)\n        try:\n            label = field.verbose_name\n        except AttributeError:\n            # field is likely a ForeignObjectRel\n            label = field.related_model._meta.verbose_name\n    except FieldDoesNotExist:\n        if name == \"__str__\":\n            label = str(model._meta.verbose_name)\n            attr = str\n        else:\n            if callable(name):\n                attr = name\n            elif hasattr(model_admin, name):\n                attr = getattr(model_admin, name)\n            elif hasattr(model, name):\n                attr = getattr(model, name)\n            elif form and name in form.fields:\n                attr = form.fields[name]\n            else:\n                message = \"Unable to lookup '%s' on %s\" % (\n                    name,\n                    model._meta.object_name,\n                )\n                if model_admin:\n                    message += \" or %s\" % model_admin.__class__.__name__\n                if form:\n                    message += \" or %s\" % form.__class__.__name__\n                raise AttributeError(message)\n\n            if hasattr(attr, \"short_description\"):\n                label = attr.short_description\n            elif (\n                isinstance(attr, property)\n                and hasattr(attr, \"fget\")\n                and hasattr(attr.fget, \"short_description\")\n            ):\n                label = attr.fget.short_description\n            elif callable(attr):\n                if attr.__name__ == \"<lambda>\":\n                    label = \"--\"\n                else:\n                    label = pretty_name(attr.__name__)\n            else:\n                label = pretty_name(name)\n    except FieldIsAForeignKeyColumnName:\n        label = pretty_name(name)\n        attr = name\n\n    if return_attr:\n        return (label, attr)\n    else:\n        return label",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 4261,
+    "output_tokens": 117,
+    "seconds": 1.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The try-except block in the function does not catch FieldDoesNotExist earlier and raise a more descriptive error message, ensuring that invalid fields in list_display are caught during registration rather than at runtime.",
+       "function": "label_for_field",
+       "observed": "The function does not validate the existence of the field during registration, leading to an AttributeError at runtime when an invalid field is used in list_display.",
+       "expected": "The function should validate the existence of the field during registration to prevent runtime errors."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 4404,
+    "output_tokens": 433,
+    "seconds": 5.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "label_for_field",
+       "old": "        except FieldDoesNotExist:\n        if name == \"__str__\":\n            label = str(model._meta.verbose_name)\n            attr = str\n        else:\n            if callable(name):\n                attr = name\n            elif hasattr(model_admin, name):\n                attr = getattr(model_admin, name)\n            elif hasattr(model, name):\n                attr = getattr(model, name)\n            elif form and name in form.fields:\n                attr = form.fields[name]\n            else:\n                message = \"Unable to lookup '%s' on %s\" % (\n                    name,\n                    model._meta.object_name,\n                )\n                if model_admin:\n                    message += \" or %s\" % model_admin.__class__.__name__\n                if form:\n                    message += \" or %s\" % form.__class__.__name__\n                raise AttributeError(message)",
+       "new": "        except FieldDoesNotExist:\n            raise AttributeError(f\"Field '{name}' does not exist on model '{model._meta.object_name}'\")\n        if name == \"__str__\":\n            label = str(model._meta.verbose_name)\n            attr = str\n        else:\n            if callable(name):\n                attr = name\n            elif hasattr(model_admin, name):\n                attr = getattr(model_admin, name)\n            elif hasattr(model, name):\n                attr = getattr(model, name)\n            elif form and name in form.fields:\n                attr = form.fields[name]\n            else:\n                message = \"Unable to lookup '%s' on %s\" % (\n                    name,\n                    model._meta.object_name,\n                )\n                if model_admin:\n                    message += \" or %s\" % model_admin.__class__.__name__\n                if form:\n                    message += \" or %s\" % form.__class__.__name__\n                raise AttributeError(message)"
+      },
+      "result": "Error: the search text does not match any lines of django/contrib/admin/options.py exactly; copy them from the code shown (a class shown only as an outline cannot be searched: rewrite or add a method instead).\nNothing was changed.",
+      "code_changed": false,
+      "outcome": "edit_error"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4895,
+    "output_tokens": 24,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_get_non_gfk_field"
+      },
+      "result": "django/contrib/admin/utils.py:_get_non_gfk_field (lines 311-337):\ndef _get_non_gfk_field(opts, name):\n    \"\"\"\n    For historical reasons, the admin app relies on GenericForeignKeys as being\n    \"not found\" by get_field(). This could likely be cleaned up.\n\n    Reverse relations should also be excluded as these aren't attributes of the\n    model (rather something like `foo_set`).\n    \"\"\"\n    field = opts.get_field(name)\n    if (\n        field.is_relation\n        and\n        # Generic foreign keys OR reverse relations\n        ((field.many_to_one and not field.related_model) or field.one_to_many)\n    ):\n        raise FieldDoesNotExist()\n\n    # Avoid coercing <FK>_id fields to FK\n    if (\n        field.is_relation\n        and not field.many_to_many\n        and hasattr(field, \"attname\")\n        and field.attname == name\n    ):\n        raise FieldIsAForeignKeyColumnName()\n\n    return field",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 5144,
+    "output_tokens": 127,
+    "seconds": 1.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "cause": "The function _get_non_gfk_field does not check for the existence of the field before attempting to get it, leading to a FieldDoesNotExist exception when an invalid field is used in list_display.",
+       "expected": "The function should check for the existence of the field before attempting to get it to prevent runtime errors.",
+       "function": "_get_non_gfk_field",
+       "observed": "The function does not check for the existence of the field before attempting to get it, leading to a FieldDoesNotExist exception when an invalid field is used in list_display."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 5,
+    "content": "",
+    "prompt_tokens": 5300,
+    "output_tokens": 474,
+    "seconds": 6.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_get_non_gfk_field",
+       "new": "def _get_non_gfk_field(opts, name):\n    \"\"\"\n    For historical reasons, the admin app relies on GenericForeignKeys as being\n    \"not found\" by get_field(). This could likely be cleaned up.\n\n    Reverse relations should also be excluded as these aren't attributes of the\n    model (rather something like `foo_set`).\n    \"\"\"\n    try:\n        field = opts.get_field(name)\n    except FieldDoesNotExist:\n        raise FieldDoesNotExist()\n\n    if (\n        field.is_relation\n        and\n        # Generic foreign keys OR reverse relations\n        ((field.many_to_one and not field.related_model) or field.one_to_many)\n    ):\n        raise FieldDoesNotExist()\n\n    # Avoid coercing <FK>_id fields to FK\n    if (\n        field.is_relation\n        and not field.many_to_many\n        and hasattr(field, \"attname\")\n        and field.attname == name\n    ):\n        raise FieldIsAForeignKeyColumnName()\n\n    return field",
+       "old": "def _get_non_gfk_field(opts, name):\n    \"\"\"\n    For historical reasons, the admin app relies on GenericForeignKeys as being\n    \"not found\" by get_field(). This could likely be cleaned up.\n\n    Reverse relations should also be excluded as these aren't attributes of the\n    model (rather something like `foo_set`).\n    \"\"\"\n    field = opts.get_field(name)\n    if (\n        field.is_relation\n        and\n        # Generic foreign keys OR reverse relations\n        ((field.many_to_one and not field.related_model) or field.one_to_many)\n    ):\n        raise FieldDoesNotExist()\n\n    # Avoid coercing <FK>_id fields to FK\n    if (\n        field.is_relation\n        and not field.many_to_many\n        and hasattr(field, \"attname\")\n        and field.attname == name\n    ):\n        raise FieldIsAForeignKeyColumnName()\n\n    return field"
+      },
+      "result": "Done: rewrote django/contrib/admin/utils.py:_get_non_gfk_field. The function now reads:\ndef _get_non_gfk_field(opts, name):\n    \"\"\"\n    For historical reasons, the admin app relies on GenericForeignKeys as being\n    \"not found\" by get_field(). This could likely be cleaned up.\n\n    Reverse relations should also be excluded as these aren't attributes of the\n    model (rather something like `foo_set`).\n    \"\"\"\n    try:\n        field = opts.get_field(name)\n    except FieldDoesNotExist:\n        raise FieldDoesNotExist()\n\n    if (\n        field.is_relation\n        and\n        # Generic foreign keys OR reverse relations\n        ((field.many_to_one and not field.related_model) or field.one_to_many)\n    ):\n        raise FieldDoesNotExist()\n\n    # Avoid coercing <FK>_id fields to FK\n    if (\n        field.is_relation\n        and not field.many_to_many\n        and hasattr(field, \"attname\")\n        and field.attname == name\n    ):\n        raise FieldIsAForeignKeyColumnName()\n\n    return field",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 6,
+    "content": "",
+    "prompt_tokens": 6031,
+    "output_tokens": 16,
+    "seconds": 0.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: The admin system should raise validation error E108 or E109 at admin registration time when list_display contains an invalid field name that uses a custom related_name on a reverse ForeignKey relation.\nA validation error (e.g., E108 or E109) should be raised at admin registration time when `list_dis\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 7,
+    "content": "",
+    "prompt_tokens": 6208,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/contrib/admin/utils.py b/django/contrib/admin/utils.py\n--- a/django/contrib/admin/utils.py\n+++ b/django/contrib/admin/utils.py\n@@ -316,7 +316,11 @@\n     Reverse relations should also be excluded as these aren't attributes of the\n     model (rather something like `foo_set`).\n     \"\"\"\n-    field = opts.get_field(name)\n+    try:\n+        field = opts.get_field(name)\n+    except FieldDoesNotExist:\n+        raise FieldDoesNotExist()\n+\n     if (\n         field.is_relation\n         and\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 6,
+   "diff": "diff --git a/django/contrib/admin/utils.py b/django/contrib/admin/utils.py\n--- a/django/contrib/admin/utils.py\n+++ b/django/contrib/admin/utils.py\n@@ -316,7 +316,11 @@\n     Reverse relations should also be excluded as these aren't attributes of the\n     model (rather something like `foo_set`).\n     \"\"\"\n-    field = opts.get_field(name)\n+    try:\n+        field = opts.get_field(name)\n+    except FieldDoesNotExist:\n+        raise FieldDoesNotExist()\n+\n     if (\n         field.is_relation\n         and\n",
+   "edits": [
+    "rewrote django/contrib/admin/utils.py:_get_non_gfk_field"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 9,
+  "prompt_tokens": 42220,
+  "output_tokens": 1446,
+  "seconds": 27.0,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 27.3
+}

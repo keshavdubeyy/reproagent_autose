@@ -1,0 +1,202 @@
+{
+ "instance_id": "sympy__sympy-15609",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-15609/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/printing/latex.py:LatexPrinter._print_MatrixElement",
+  "sympy/printing/latex.py:LatexPrinter._print_Indexed",
+  "sympy/printing/latex.py:LatexPrinter",
+  "sympy/printing/latex.py:latex",
+  "sympy/printing/latex.py:translate"
+ ],
+ "paged_in": [
+  "sympy/printing/latex.py:latex",
+  "sympy/printing/latex.py:translate"
+ ],
+ "plan": [
+  "LatexPrinter: In `_print_MatrixElement`, change the line `+ '_{%s, %s}' % (expr.i, expr.j)` to `+ r'_{%s, %s}' % (expr.i, expr.j)` to ensure that LaTeX subscripts are properly formatted with raw string syntax, avoiding malformed double underscores.",
+  "LatexPrinter: In `_print_Indexed`, change the line `'{'+tex_base+'}'+'_{%s}' % ','.join(map(self._print, expr.indices))` to `'{'+tex_base+'}' + r'_{%s}' % ','.join(map(self._print, expr.indices))` to ensure that nested indices are properly escaped and formatted with raw string syntax, avoiding malformed LaTeX subscripts."
+ ],
+ "new_methods": [],
+ "statements": 8,
+ "tests_before": 127,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 6,
+ "tests_frozen": [
+  "9dc875b505838913",
+  "2b83e67fe6f389d5",
+  "c34beeb359f61016",
+  "c1b2c23e67cf30ce"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_print_MatrixElement",
+    "observed": "The LaTeX string produced by the last command is: \\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j} - the notation '_i_1' is malformed and causes LaTeX compilation errors and MathJax rendering failures.",
+    "expected": "The LaTeX output should render correctly in LaTeX and MathJax, producing valid subscript notation such as M_{i, i_{1}} N_{i_{1}, j} where the Dummy index appears as a properly formatted subscript.",
+    "cause": "The line '+ '_{%s, %s}' % (expr.i, expr.j)' is responsible for the malformed LaTeX subscripts. The use of a regular string instead of a raw string leads to incorrect formatting of nested subscripts, resulting in the double underscores issue.",
+    "step": 1
+   },
+   {
+    "function": "_print_Indexed",
+    "observed": "The LaTeX string produced by the last command is: \\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j} - the notation '_i_1' is malformed and causes LaTeX compilation errors and MathJax rendering failures.",
+    "expected": "The LaTeX output should render correctly in LaTeX and MathJax, producing valid subscript notation such as M_{i, i_{1}} N_{i_{1}, j} where the Dummy index appears as a properly formatted subscript.",
+    "cause": "The line 'tex = '{'+tex_base+'}'+'_{%s}' % ','.join(map(self._print, expr.indices))' is responsible for the malformed LaTeX subscripts. The use of a regular string instead of a raw string leads to incorrect formatting of nested subscripts, resulting in the double underscores issue.",
+    "step": 4
+   },
+   {
+    "function": "latex",
+    "observed": "The LaTeX string produced by the last command is: \\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j} - the notation '_i_1' is malformed and causes LaTeX compilation errors and MathJax rendering failures.",
+    "expected": "The LaTeX output should render correctly in LaTeX and MathJax, producing valid subscript notation such as M_{i, i_{1}} N_{i_{1}, j} where the Dummy index appears as a properly formatted subscript.",
+    "cause": "The issue persists because the current changes only address the string formatting in `_print_MatrixElement` and `_print_Indexed`, but the root cause lies in how the `Sum` is being printed. The `latex` function is generating the `Sum` expression with incorrect subscript formatting, which is not being handled properly by the `_print_MatrixElement` and `_print_Indexed` methods. This suggests that the `Sum` printer or another related method may be responsible for the incorrect formatting of the dummy indices.",
+    "step": 12
+   },
+   {
+    "function": "_print_Sum",
+    "observed": "The LaTeX string produced by the last command is: \\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j} - the notation '_i_1' is malformed and causes LaTeX compilation errors and MathJax rendering failures.",
+    "expected": "The LaTeX output should render correctly in LaTeX and MathJax, producing valid subscript notation such as M_{i, i_{1}} N_{i_{1}, j} where the Dummy index appears as a properly formatted subscript.",
+    "cause": "The `_print_Sum` function is not directly responsible for the malformed LaTeX subscripts in the matrix expression. The issue lies in how the `Indexed` and `MatrixElement` objects are being printed within the `Sum` expression. The current changes to `_print_MatrixElement` and `_print_Indexed` are not sufficient to fix the issue because the `Sum` printer is not handling the nested indices correctly. This suggests that the `Indexed` printer or another related method may be responsible for the incorrect formatting of the dummy indices.",
+    "step": 15
+   },
+   {
+    "function": "_print_IndexedBase",
+    "observed": "The LaTeX string produced by the last command is: \\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j} - the notation '_i_1' is malformed and causes LaTeX compilation errors and MathJax rendering failures.",
+    "expected": "The LaTeX output should render correctly in LaTeX and MathJax, producing valid subscript notation such as M_{i, i_{1}} N_{i_{1}, j} where the Dummy index appears as a properly formatted subscript.",
+    "cause": "The `_print_IndexedBase` function is not directly responsible for the malformed LaTeX subscripts in the matrix expression. The issue lies in how the `Indexed` and `MatrixElement` objects are being printed within the `Sum` expression. The current changes to `_print_MatrixElement` and `_print_Indexed` are not sufficient to fix the issue because the `Sum` printer is not handling the nested indices correctly. This suggests that the `Indexed` printer or another related method may be responsible for the incorrect formatting of the dummy indices.",
+    "step": 17
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -614,8 +614,7 @@\n \n     def _print_Indexed(self, expr):\n         tex_base = self._print(expr.base)\n-        tex = '{'+tex_base+'}'+'_{%s}' % ','.join(\n-            map(self._print, expr.indices))\n+        tex = '{'+tex_base+'}' + r'_{%s}' % ','.join(map(self._print, expr.indices))\n         return tex\n \n     def _print_IndexedBase(self, expr):\n@@ -1438,7 +1437,7 @@\n \n     def _print_MatrixElement(self, expr):\n         return self.parenthesize(expr.parent, PRECEDENCE[\"Atom\"], strict=True) \\\n-            + '_{%s, %s}' % (expr.i, expr.j)\n+            + r'_{%s, %s}' % (expr.i, expr.j)\n \n     def _print_MatrixSlice(self, expr):\n         def latexslice(x):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 9,
+   "diff": "diff --git a/sympy/printing/latex.py b/sympy/printing/latex.py\n--- a/sympy/printing/latex.py\n+++ b/sympy/printing/latex.py\n@@ -614,8 +614,7 @@\n \n     def _print_Indexed(self, expr):\n         tex_base = self._print(expr.base)\n-        tex = '{'+tex_base+'}'+'_{%s}' % ','.join(\n-            map(self._print, expr.indices))\n+        tex = '{'+tex_base+'}' + r'_{%s}' % ','.join(map(self._print, expr.indices))\n         return tex\n \n     def _print_IndexedBase(self, expr):\n@@ -1438,7 +1437,7 @@\n \n     def _print_MatrixElement(self, expr):\n         return self.parenthesize(expr.parent, PRECEDENCE[\"Atom\"], strict=True) \\\n-            + '_{%s, %s}' % (expr.i, expr.j)\n+            + r'_{%s, %s}' % (expr.i, expr.j)\n \n     def _print_MatrixSlice(self, expr):\n         def latexslice(x):\n",
+   "edits": [
+    "replaced 1 lines at sympy/printing/latex.py:1441",
+    "rewrote sympy/printing/latex.py:LatexPrinter._print_Indexed"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 2,
+    "same_error": 4,
+    "wrong": [
+     1,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "bug_rows": 6,
+    "bug_rows_fixed": 0,
+    "tests_run": 127,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "'\\\\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j}'",
+      "after": "'\\\\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j}'",
+      "was_bug": true,
+      "still_observed": true,
+      "wrong": true
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 3,
+      "before": "'\\\\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j}'",
+      "after": "'\\\\sum_{i_{1}=0}^{k - 1} M_{i, _i_1} N_{_i_1, j}'",
+      "was_bug": true,
+      "still_observed": true,
+      "wrong": true
+     },
+     {
+      "i": 4,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 5,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 6,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 7,
+      "before": "AssertionError: ",
+      "after": "AssertionError: ",
+      "was_bug": true,
+      "same_error": true,
+      "wrong": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    -4,
+    -2,
+    0
+   ],
+   "paged_in": [
+    "sympy/printing/latex.py:latex",
+    "sympy/printing/latex.py:translate"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 99810,
+  "output_tokens": 2145,
+  "seconds": 40.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 50.5
+}

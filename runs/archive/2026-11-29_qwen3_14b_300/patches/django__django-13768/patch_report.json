@@ -1,0 +1,212 @@
+{
+ "instance_id": "django__django-13768",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-13768/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/dispatch/dispatcher.py:Signal.send_robust",
+  "django/dispatch/dispatcher.py:Signal.send",
+  "django/dispatch/dispatcher.py:Signal"
+ ],
+ "paged_in": [],
+ "plan": [
+  "Signal: In the `send_robust` method of the `Signal` class, add a `logger.exception()` call inside the `except` block that currently catches exceptions raised by signal receivers. This will log the exception with a full traceback at the ERROR level, making it visible in error tracking tools like Sentry."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "send_robust",
+    "observed": "Exceptions raised in signal receivers are caught silently with no log output, making them invisible to error tracking tools and difficult to debug.",
+    "expected": "Exceptions raised in signal receivers should be logged with full traceback information at ERROR level, making them visible in error tracking tools like Sentry.",
+    "cause": "The `except` block in the `send_robust` method catches exceptions raised by signal receivers but does not log them. This is the reason why exceptions in signal receivers are not logged and are invisible to error tracking tools.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2270,
+    "output_tokens": 23,
+    "seconds": 1.1,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "send_robust"
+      },
+      "result": "django/dispatch/dispatcher.py:Signal.send_robust (lines 182-214):\n    def send_robust(self, sender, **named):\n        \"\"\"\n        Send signal from sender to all connected receivers catching errors.\n\n        Arguments:\n\n            sender\n                The sender of the signal. Can be any Python object (normally one\n                registered with a connect if you actually want something to\n                occur).\n\n            named\n                Named arguments which will be passed to receivers.\n\n        Return a list of tuple pairs [(receiver, response), ... ].\n\n        If any receiver raises an error (specifically any subclass of\n        Exception), return the error instance as the result for that receiver.\n        \"\"\"\n        if not self.receivers or self.sender_receivers_cache.get(sender) is NO_RECEIVERS:\n            return []\n\n        # Call each receiver with whatever arguments it can accept.\n        # Return a list of tuple pairs [(receiver, response), ... ].\n        responses = []\n        for receiver in self._live_receivers(sender):\n            try:\n                response = receiver(signal=self, sender=sender, **named)\n            except Exception as err:\n                responses.append((receiver, err))\n            else:\n                responses.append((receiver, response))\n        return responses",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2565,
+    "output_tokens": 131,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "send_robust",
+       "observed": "Exceptions raised in signal receivers are caught silently with no log output, making them invisible to error tracking tools and difficult to debug.",
+       "expected": "Exceptions raised in signal receivers should be logged with full traceback information at ERROR level, making them visible in error tracking tools like Sentry.",
+       "cause": "The `except` block in the `send_robust` method catches exceptions raised by signal receivers but does not log them. This is the reason why exceptions in signal receivers are not logged and are invisible to error tracking tools."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 2722,
+    "output_tokens": 56,
+    "seconds": 0.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "                logger.exception(\"Exception in signal receiver\")\n                responses.append((receiver, err))",
+       "function": "send_robust",
+       "old": "                responses.append((receiver, err))"
+      },
+      "result": "Done: replaced 1 lines at django/dispatch/dispatcher.py:211. The function now reads:\n    def send_robust(self, sender, **named):\n        \"\"\"\n        Send signal from sender to all connected receivers catching errors.\n\n        Arguments:\n\n            sender\n                The sender of the signal. Can be any Python object (normally one\n                registered with a connect if you actually want something to\n                occur).\n\n            named\n                Named arguments which will be passed to receivers.\n\n        Return a list of tuple pairs [(receiver, response), ... ].\n\n        If any receiver raises an error (specifically any subclass of\n        Exception), return the error instance as the result for that receiver.\n        \"\"\"\n        if not self.receivers or self.sender_receivers_cache.get(sender) is NO_RECEIVERS:\n            return []\n\n        # Call each receiver with whatever arguments it can accept.\n        # Return a list of tuple pairs [(receiver, response), ... ].\n        responses = []\n        for receiver in self._live_receivers(sender):\n            try:\n                response = receiver(signal=self, sender=sender, **named)\n            except Exception as err:\n                logger.exception(\"Exception in signal receiver\")\n            ",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3036,
+    "output_tokens": 16,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: Exceptions raised in signal receivers should be logged with full traceback information at ERROR level, making them visible in error tracking tools like Sentry.\nExceptions raised in signal receivers should be logged with full traceback information at the ERROR level, making them visible in error trac\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3195,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/dispatch/dispatcher.py b/django/dispatch/dispatcher.py\n--- a/django/dispatch/dispatcher.py\n+++ b/django/dispatch/dispatcher.py\n@@ -208,6 +208,7 @@\n             try:\n                 response = receiver(signal=self, sender=sender, **named)\n             except Exception as err:\n+                logger.exception(\"Exception in signal receiver\")\n                 responses.append((receiver, err))\n             else:\n                 responses.append((receiver, response))\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/dispatch/dispatcher.py b/django/dispatch/dispatcher.py\n--- a/django/dispatch/dispatcher.py\n+++ b/django/dispatch/dispatcher.py\n@@ -208,6 +208,7 @@\n             try:\n                 response = receiver(signal=self, sender=sender, **named)\n             except Exception as err:\n+                logger.exception(\"Exception in signal receiver\")\n                 responses.append((receiver, err))\n             else:\n                 responses.append((receiver, response))\n",
+   "edits": [
+    "replaced 1 lines at django/dispatch/dispatcher.py:211"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 15041,
+  "output_tokens": 329,
+  "seconds": 10.0,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 10.2
+}

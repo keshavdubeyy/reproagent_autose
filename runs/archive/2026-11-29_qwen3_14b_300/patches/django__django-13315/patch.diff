@@ -1,0 +1,51 @@
+diff --git a/django/db/models/fields/related.py b/django/db/models/fields/related.py
+--- a/django/db/models/fields/related.py
++++ b/django/db/models/fields/related.py
+@@ -400,18 +400,14 @@
+ 
+     def formfield(self, **kwargs):
+         """
+-        Pass ``limit_choices_to`` to the field being constructed.
+-
+-        Only passes it if there is a type that supports related fields.
+-        This is a similar strategy used to pass the ``queryset`` to the field
+-        being constructed.
++        Pass ``limit_choices_to`` to the field being constructed, ensuring uniqueness by applying distinct() if needed.
+         """
+         defaults = {}
+         if hasattr(self.remote_field, 'get_related_field'):
+             # If this is a callable, do not invoke it here. Just pass
+             # it in the defaults for when the form class will later be
+             # instantiated.
+-            limit_choices_to = self.remote_field.limit_choices_to
++            limit_choices_to = self.remote_field.get_limit_choices_to()
+             defaults.update({
+                 'limit_choices_to': limit_choices_to,
+             })
+diff --git a/django/forms/models.py b/django/forms/models.py
+--- a/django/forms/models.py
++++ b/django/forms/models.py
+@@ -1210,13 +1210,16 @@
+ 
+     def get_limit_choices_to(self):
+         """
+-        Return ``limit_choices_to`` for this form field.
+-
+-        If it is a callable, invoke it and return the result.
+-        """
+-        if callable(self.limit_choices_to):
+-            return self.limit_choices_to()
+-        return self.limit_choices_to
++        Return the limit_choices_to query with distinct() applied if it involves a JOIN.
++        """
++        from django.db.models import Q
++
++        # Check if the limit_choices_to involves a JOIN (e.g., Q objects with related fields)
++        if isinstance(self.remote_field.limit_choices_to, Q):
++            # Apply distinct() to the query to eliminate duplicates
++            return self.remote_field.limit_choices_to.distinct()
++
++        return self.remote_field.limit_choices_to
+ 
+     def __deepcopy__(self, memo):
+         result = super(ChoiceField, self).__deepcopy__(memo)

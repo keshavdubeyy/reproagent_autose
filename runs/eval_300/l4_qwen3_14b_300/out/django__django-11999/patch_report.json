@@ -1,0 +1,214 @@
+{
+ "instance_id": "django__django-11999",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-11999/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/db/models/base.py:Model._get_FIELD_display",
+  "django/db/models/base.py:Model"
+ ],
+ "paged_in": [],
+ "plan": [
+  "Model: Add a new method called `get_FIELD_display` that dynamically checks if a custom `get_FOO_display` method exists on the model instance and uses it if available, otherwise falls back to the default implementation in `_get_FIELD_display`.",
+  "Model: Modify the `__str__` method to use the new `get_FIELD_display` method instead of directly calling `_get_FIELD_display`, ensuring that any custom `get_FOO_display` method is respected.",
+  "Model: Update the method resolution order (MRO) to ensure that user-defined `get_FOO_display` methods are prioritized over the default implementation in `_get_FIELD_display`.",
+  "Model: Replace the hardcoded logic in `_get_FIELD_display` with a call to the new `get_FIELD_display` method, ensuring that the default implementation is only used when no custom method is defined."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_get_FIELD_display",
+    "observed": "The current implementation of _get_FIELD_display always returns the display value from the field's choices, ignoring any custom get_FOO_display() method defined on the model. This is incorrect because users should be able to override this method to provide custom display values.",
+    "expected": "The _get_FIELD_display method should check if a custom get_FOO_display() method exists on the model instance and use it if available, otherwise fall back to the default implementation.",
+    "cause": "The hardcoded logic in _get_FIELD_display that returns the display value from the field's choices must be replaced with dynamic logic that checks for the existence of a custom get_FOO_display() method and uses it if available.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3474,
+    "output_tokens": 22,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_get_FIELD_display"
+      },
+      "result": "django/db/models/base.py:Model._get_FIELD_display (lines 941-944):\n    def _get_FIELD_display(self, field):\n        value = getattr(self, field.attname)\n        # force_str() to coerce lazy strings.\n        return force_str(dict(field.flatchoices).get(value, value), strings_only=True)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3580,
+    "output_tokens": 165,
+    "seconds": 2.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "_get_FIELD_display",
+       "observed": "The current implementation of _get_FIELD_display always returns the display value from the field's choices, ignoring any custom get_FOO_display() method defined on the model. This is incorrect because users should be able to override this method to provide custom display values.",
+       "expected": "The _get_FIELD_display method should check if a custom get_FOO_display() method exists on the model instance and use it if available, otherwise fall back to the default implementation.",
+       "cause": "The hardcoded logic in _get_FIELD_display that returns the display value from the field's choices must be replaced with dynamic logic that checks for the existence of a custom get_FOO_display() method and uses it if available."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3771,
+    "output_tokens": 70,
+    "seconds": 1.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "new": "        return getattr(self, f'get_{field.name}_display', self._get_FIELD_display)(field)",
+       "function": "_get_FIELD_display",
+       "old": "        return force_str(dict(field.flatchoices).get(value, value), strings_only=True)"
+      },
+      "result": "Done: replaced 1 lines at django/db/models/base.py:944. The function now reads:\n    def _get_FIELD_display(self, field):\n        value = getattr(self, field.attname)\n        # force_str() to coerce lazy strings.\n        return getattr(self, f'get_{field.name}_display', self._get_FIELD_display)(field)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3925,
+    "output_tokens": 16,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: When a user defines a custom get_FOO_display() method on their model class, that custom method should be called when invoking instance.get_FOO_display().\nWhen a user defines a custom `get_FOO_display()` method on their model class, that custom method should be called when invoking `instance.get_FOO_\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4096,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/db/models/base.py b/django/db/models/base.py\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -941,7 +941,7 @@\n     def _get_FIELD_display(self, field):\n         value = getattr(self, field.attname)\n         # force_str() to coerce lazy strings.\n-        return force_str(dict(field.flatchoices).get(value, value), strings_only=True)\n+        return getattr(self, f'get_{field.name}_display', self._get_FIELD_display)(field)\n \n     def _get_next_or_previous_by_FIELD(self, field, is_next, **kwargs):\n         if not self.pk:\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/db/models/base.py b/django/db/models/base.py\n--- a/django/db/models/base.py\n+++ b/django/db/models/base.py\n@@ -941,7 +941,7 @@\n     def _get_FIELD_display(self, field):\n         value = getattr(self, field.attname)\n         # force_str() to coerce lazy strings.\n-        return force_str(dict(field.flatchoices).get(value, value), strings_only=True)\n+        return getattr(self, f'get_{field.name}_display', self._get_FIELD_display)(field)\n \n     def _get_next_or_previous_by_FIELD(self, field, is_next, **kwargs):\n         if not self.pk:\n",
+   "edits": [
+    "replaced 1 lines at django/db/models/base.py:944"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 20649,
+  "output_tokens": 524,
+  "seconds": 12.9,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 13.7
+}

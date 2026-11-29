@@ -1,0 +1,470 @@
+{
+ "instance_id": "sympy__sympy-18621",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-18621/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/matrices/expressions/blockmatrix.py:BlockDiagMatrix.blocks",
+  "sympy/matrices/expressions/blockmatrix.py:BlockMatrix._entry",
+  "sympy/matrices/expressions/blockmatrix.py:BlockDiagMatrix",
+  "sympy/matrices/expressions/blockmatrix.py:BlockMatrix",
+  "sympy/matrices/matrices.py:MatrixBase._handle_creation_inputs",
+  "sympy/matrices/expressions/matexpr.py:MatrixExpr.as_explicit"
+ ],
+ "paged_in": [
+  "sympy/matrices/matrices.py:MatrixBase._handle_creation_inputs",
+  "sympy/matrices/expressions/matexpr.py:MatrixExpr.as_explicit"
+ ],
+ "plan": [
+  "BlockDiagMatrix: Modify the `blocks` property to return a block matrix structure even when there is only one block, instead of flattening it into an ImmutableDenseMatrix. This ensures that `self.blocks` is always a block matrix, which is required for correct subscripting in `_entry`.",
+  "BlockMatrix: Update the `_entry` method to handle the case where `self.blocks` is a single matrix (not a block matrix) by checking if `self.blocks` is a single matrix and returning it directly if so, instead of attempting to subscript it as a block matrix."
+ ],
+ "new_methods": [],
+ "statements": 14,
+ "tests_before": 16,
+ "best": 1,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 4,
+ "tests_frozen": [
+  "609ae281086f281e"
+ ],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "BlockDiagMatrix",
+    "observed": "When there is only one block, BlockDiagMatrix.blocks returns an ImmutableDenseMatrix that flattens the matrix, leading to incorrect subscripting in BlockMatrix._entry. This causes a TypeError because self.blocks[row_block, col_block] returns a single matrix instead of a block matrix structure.",
+    "expected": "BlockDiagMatrix.blocks should return a block matrix structure even when there is only one block, ensuring that self.blocks is always a block matrix for correct subscripting in BlockMatrix._entry.",
+    "cause": "The line 'return ImmutableDenseMatrix(data)' in BlockDiagMatrix.blocks is responsible for the issue. It returns a flattened matrix instead of a block matrix structure when there is only one block.",
+    "step": 5
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/matrices/expressions/blockmatrix.py b/sympy/matrices/expressions/blockmatrix.py\n--- a/sympy/matrices/expressions/blockmatrix.py\n+++ b/sympy/matrices/expressions/blockmatrix.py\n@@ -244,6 +244,8 @@\n                 break\n             else:\n                 j -= numcols\n+        if len(self.blocks) == 1:\n+            return self.blocks[0][i, j]\n         return self.blocks[row_block, col_block][i, j]\n \n     @property\n@@ -301,7 +303,7 @@\n         data = [[mats[i] if i == j else ZeroMatrix(mats[i].rows, mats[j].cols)\n                         for j in range(len(mats))]\n                         for i in range(len(mats))]\n-        return ImmutableDenseMatrix(data)\n+        return BlockMatrix(data)\n \n     @property\n     def shape(self):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 7,
+   "diff": "diff --git a/sympy/matrices/expressions/blockmatrix.py b/sympy/matrices/expressions/blockmatrix.py\n--- a/sympy/matrices/expressions/blockmatrix.py\n+++ b/sympy/matrices/expressions/blockmatrix.py\n@@ -301,7 +301,7 @@\n         data = [[mats[i] if i == j else ZeroMatrix(mats[i].rows, mats[j].cols)\n                         for j in range(len(mats))]\n                         for i in range(len(mats))]\n-        return ImmutableDenseMatrix(data)\n+        return BlockMatrix(data)\n \n     @property\n     def shape(self):\n",
+   "edits": [
+    "replaced 1 lines at sympy/matrices/expressions/blockmatrix.py:304"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 1,
+    "changed": 1,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 4,
+    "wrong": [
+     1,
+     2,
+     8,
+     12,
+     13
+    ],
+    "bug_rows": 4,
+    "bug_rows_fixed": 0,
+    "tests_run": 16,
+    "regressions": [
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_BlockDiagMatrix",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_bc_dist_diag",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_collapse_type",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_plus_ident",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_squareBlockMatrix"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_BlockDiagMatrix": "fail: AssertionError: ",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_bc_dist_diag": "fail: AttributeError: 'MatrixElement' object has no attribute 'is_Identity'",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_collapse_type": "fail: AttributeError: 'Integer' object has no attribute 'is_Identity'",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_plus_ident": "fail: AttributeError: 'One' object has no attribute 'is_Identity'",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_squareBlockMatrix": "fail: AttributeError: 'One' object has no attribute 'is_Identity'"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "TypeError: 'One' object is not subscriptable",
+      "after": "TypeError: 'One' object is not subscriptable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/matrices/matrices.py",
+        964
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        296
+       ],
+       [
+        "sympy/matrices/expressions/blockmatrix.py",
+        247
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 2,
+      "before": "TypeError: 'One' object is not subscriptable",
+      "after": "TypeError: 'One' object is not subscriptable",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/matrices/matrices.py",
+        964
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        296
+       ],
+       [
+        "sympy/matrices/expressions/blockmatrix.py",
+        247
+       ]
+      ],
+      "same_error": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'cls' is not defined",
+      "after": "NameError: name 'cls' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 6,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 7,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 8,
+      "before": "",
+      "after": "TypeError: 'One' object is not subscriptable",
+      "frames": [
+       [
+        "sympy/matrices/matrices.py",
+        964
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        296
+       ],
+       [
+        "sympy/matrices/expressions/blockmatrix.py",
+        247
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 9,
+      "before": "Matrix([\n[1, 2, 0, 0],\n[3, 4, 0, 0],\n[0, 0, 1, 2],\n[0, 0, 3, 4]])",
+      "after": "Matrix([\n[1, 2, 0, 0],\n[3, 4, 0, 0],\n[0, 0, 1, 2],\n[0, 0, 3, 4]])"
+     },
+     {
+      "i": 10,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 11,
+      "before": "",
+      "after": ""
+     }
+    ]
+   },
+   "score": [
+    1,
+    -5,
+    -1,
+    0,
+    -4,
+    0,
+    1
+   ],
+   "paged_in": [
+    "sympy/matrices/matrices.py:MatrixBase._handle_creation_inputs"
+   ]
+  },
+  {
+   "n": 1,
+   "step": 12,
+   "diff": "diff --git a/sympy/matrices/expressions/blockmatrix.py b/sympy/matrices/expressions/blockmatrix.py\n--- a/sympy/matrices/expressions/blockmatrix.py\n+++ b/sympy/matrices/expressions/blockmatrix.py\n@@ -244,6 +244,8 @@\n                 break\n             else:\n                 j -= numcols\n+        if len(self.blocks) == 1:\n+            return self.blocks[0][i, j]\n         return self.blocks[row_block, col_block][i, j]\n \n     @property\n@@ -301,7 +303,7 @@\n         data = [[mats[i] if i == j else ZeroMatrix(mats[i].rows, mats[j].cols)\n                         for j in range(len(mats))]\n                         for i in range(len(mats))]\n-        return ImmutableDenseMatrix(data)\n+        return BlockMatrix(data)\n \n     @property\n     def shape(self):\n",
+   "edits": [
+    "replaced 1 lines at sympy/matrices/expressions/blockmatrix.py:304",
+    "replaced 1 lines at sympy/matrices/expressions/blockmatrix.py:247"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 1,
+    "changed": 4,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 1,
+    "wrong": [
+     8,
+     13
+    ],
+    "bug_rows": 4,
+    "bug_rows_fixed": 0,
+    "tests_run": 16,
+    "regressions": [
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_BlockDiagMatrix",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_bc_dist_diag",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_collapse_type",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_plus_ident",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_squareBlockMatrix"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_BlockDiagMatrix": "fail: AssertionError: ",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_bc_dist_diag": "fail: AttributeError: 'MatrixElement' object has no attribute 'is_Identity'",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_collapse_type": "fail: AttributeError: 'Integer' object has no attribute 'is_Identity'",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_block_plus_ident": "fail: AttributeError: 'One' object has no attribute 'is_Identity'",
+     "sympy/matrices/expressions/tests/test_blockmatrix.py::test_squareBlockMatrix": "fail: AttributeError: 'One' object has no attribute 'is_Identity'"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "TypeError: 'One' object is not subscriptable",
+      "after": "TypeError: object of type 'BlockMatrix' has no len()",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/matrices/matrices.py",
+        964
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        296
+       ],
+       [
+        "sympy/matrices/expressions/blockmatrix.py",
+        247
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 2,
+      "before": "TypeError: 'One' object is not subscriptable",
+      "after": "TypeError: object of type 'BlockMatrix' has no len()",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/matrices/matrices.py",
+        964
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        296
+       ],
+       [
+        "sympy/matrices/expressions/blockmatrix.py",
+        247
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 3,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 4,
+      "before": "NameError: name 'cls' is not defined",
+      "after": "NameError: name 'cls' is not defined"
+     },
+     {
+      "i": 5,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 6,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 7,
+      "before": "SyntaxError: 'return' outside function (<report>, line 1)",
+      "after": "SyntaxError: 'return' outside function (<report>, line 1)"
+     },
+     {
+      "i": 8,
+      "before": "",
+      "after": "TypeError: object of type 'BlockMatrix' has no len()",
+      "frames": [
+       [
+        "sympy/matrices/matrices.py",
+        964
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        345
+       ],
+       [
+        "sympy/matrices/expressions/matexpr.py",
+        296
+       ],
+       [
+        "sympy/matrices/expressions/blockmatrix.py",
+        247
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 9,
+      "before": "Matrix([\n[1, 2, 0, 0],\n[3, 4, 0, 0],\n[0, 0, 1, 2],\n[0, 0, 3, 4]])",
+      "after": "Matrix([\n[1, 2, 0, 0],\n[3, 4, 0, 0],\n[0, 0, 1, 2],\n[0, 0, 3, 4]])"
+     },
+     {
+      "i": 10,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 11,
+      "before": "",
+      "after": ""
+     }
+    ]
+   },
+   "score": [
+    1,
+    -5,
+    -1,
+    0,
+    -1,
+    0,
+    1
+   ],
+   "paged_in": [
+    "sympy/matrices/expressions/matexpr.py:MatrixExpr.as_explicit"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 118647,
+  "output_tokens": 1334,
+  "seconds": 32.5,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 38.9
+}

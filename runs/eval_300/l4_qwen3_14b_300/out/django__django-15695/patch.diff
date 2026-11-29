@@ -1,0 +1,44 @@
+diff --git a/django/db/migrations/operations/models.py b/django/db/migrations/operations/models.py
+--- a/django/db/migrations/operations/models.py
++++ b/django/db/migrations/operations/models.py
+@@ -970,19 +970,20 @@
+             # Backward operation with unnamed index is a no-op.
+             return
+ 
+-        self.new_name_lower, self.old_name_lower = (
+-            self.old_name_lower,
+-            self.new_name_lower,
+-        )
+-        self.new_name, self.old_name = self.old_name, self.new_name
++        original_name = self._get_original_index_name()
+ 
+         self.database_forwards(app_label, schema_editor, from_state, to_state)
+ 
+-        self.new_name_lower, self.old_name_lower = (
+-            self.old_name_lower,
+-            self.new_name_lower,
+-        )
+-        self.new_name, self.old_name = self.old_name, self.new_name
++        # Restore the original index name
++        self.new_name = original_name
++        self.old_name = self.new_name
++        self.new_name_lower = self.old_name.lower()
++        self.old_name_lower = self.new_name_lower
++
++        self.new_name = self.old_name
++        self.old_name = original_name
++        self.new_name_lower = self.old_name.lower()
++        self.old_name_lower = self.new_name_lower
+ 
+     def describe(self):
+         if self.old_name:
+@@ -1021,6 +1022,9 @@
+             ]
+         return super().reduce(operation, app_label)
+ 
++    def _get_original_index_name(self):
++        return self._create_index_name(self.model_name, self.old_fields, suffix="_idx")
++
+ 
+ class AddConstraint(IndexOperation):
+     option_name = "constraints"

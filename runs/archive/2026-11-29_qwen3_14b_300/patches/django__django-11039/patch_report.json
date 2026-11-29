@@ -1,0 +1,214 @@
+{
+ "instance_id": "django__django-11039",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-11039/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/core/management/commands/sqlmigrate.py:Command.handle",
+  "django/db/migrations/executor.py:MigrationExecutor.collect_sql",
+  "django/core/management/commands/sqlmigrate.py:Command"
+ ],
+ "paged_in": [],
+ "plan": [
+  "Command: Change the assignment of `self.output_transaction` in the `handle` method to set `self.output_transaction = migration.atomic and connection.features.can_rollback_ddl`. This ensures that transaction wrapping is only applied when both the migration is atomic and the database supports rollbackable DDL, aligning with the expected behavior.",
+  "Command: Add a test in `tests/migrations/test_commands.py` that mocks `connection.features.can_rollback_ddl` to `False` and verifies that `sqlmigrate` does not wrap the output in `BEGIN/COMMIT` for atomic migrations. This test ensures the fix is validated and prevents regression."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "handle",
+    "observed": "self.output_transaction is set to migration.atomic, ignoring connection.features.can_rollback_ddl. This causes transaction wrapping to be applied even when the database does not support rollbackable DDL.",
+    "expected": "self.output_transaction should be set to migration.atomic and connection.features.can_rollback_ddl. This ensures transaction wrapping is only applied when both the migration is atomic and the database supports rollbackable DDL.",
+    "cause": "The line `self.output_transaction = migration.atomic` is responsible for the incorrect behavior. It should be changed to `self.output_transaction = migration.atomic and connection.features.can_rollback_ddl`.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 3081,
+    "output_tokens": 20,
+    "seconds": 1.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "handle"
+      },
+      "result": "django/core/management/commands/sqlmigrate.py:Command.handle (lines 32-65):\n    def handle(self, *args, **options):\n        # Get the database we're operating from\n        connection = connections[options['database']]\n\n        # Load up an executor to get all the migration data\n        executor = MigrationExecutor(connection)\n\n        # Resolve command-line arguments into a migration\n        app_label, migration_name = options['app_label'], options['migration_name']\n        # Validate app_label\n        try:\n            apps.get_app_config(app_label)\n        except LookupError as err:\n            raise CommandError(str(err))\n        if app_label not in executor.loader.migrated_apps:\n            raise CommandError(\"App '%s' does not have migrations\" % app_label)\n        try:\n            migration = executor.loader.get_migration_by_prefix(app_label, migration_name)\n        except AmbiguityError:\n            raise CommandError(\"More than one migration matches '%s' in app '%s'. Please be more specific.\" % (\n                migration_name, app_label))\n        except KeyError:\n            raise CommandError(\"Cannot find a migration matching '%s' from app '%s'. Is it in INSTALLED_APPS?\" % (\n                migration_name, app_label))\n        targets = [(app_label, migration.name)]\n\n        # Show begin/end around output only for atomic migrations\n        self.output_transaction = migration.atomic\n\n        # Make a plan that represents just the requested migrations and show SQL\n        # for it\n        plan = [(executor.loader.graph.nodes[targets[0]], options['backwards'])]\n        sql_statements = executor.collect_sql(plan)\n        return '\\n'.join(sql_statements)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 3457,
+    "output_tokens": 147,
+    "seconds": 2.0,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "handle",
+       "observed": "self.output_transaction is set to migration.atomic, ignoring connection.features.can_rollback_ddl. This causes transaction wrapping to be applied even when the database does not support rollbackable DDL.",
+       "expected": "self.output_transaction should be set to migration.atomic and connection.features.can_rollback_ddl. This ensures transaction wrapping is only applied when both the migration is atomic and the database supports rollbackable DDL.",
+       "cause": "The line `self.output_transaction = migration.atomic` is responsible for the incorrect behavior. It should be changed to `self.output_transaction = migration.atomic and connection.features.can_rollback_ddl`."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3630,
+    "output_tokens": 101,
+    "seconds": 1.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "handle",
+       "justification": "The line needs to be updated to include the check for connection.features.can_rollback_ddl.",
+       "old": "        # Show begin/end around output only for atomic migrations\n        self.output_transaction = migration.atomic",
+       "new": "        # Show begin/end around output only for atomic migrations and when the database supports rollbackable DDL\n        self.output_transaction = migration.atomic and connection.features.can_rollback_ddl"
+      },
+      "result": "Done: replaced 2 lines at django/core/management/commands/sqlmigrate.py:58. The function now reads:\n    def handle(self, *args, **options):\n        # Get the database we're operating from\n        connection = connections[options['database']]\n\n        # Load up an executor to get all the migration data\n        executor = MigrationExecutor(connection)\n\n        # Resolve command-line arguments into a migration\n        app_label, migration_name = options['app_label'], options['migration_name']\n        # Validate app_label\n        try:\n            apps.get_app_config(app_label)\n        except LookupError as err:\n            raise CommandError(str(err))\n        if app_label not in executor.loader.migrated_apps:\n            raise CommandError(\"App '%s' does not have migrations\" % app_label)\n        try:\n            migration = executor.loader.get_migration_by_prefix(app_label, migration_name)\n        except AmbiguityError:\n            raise CommandError(\"More than one migration matches '%s' in app '%s'. Please be more specific.\" % (\n                migration_name, app_label))\n        except KeyError:\n            raise CommandError(\"Cannot find a migration matching '%s' from app '%s'. Is it in INSTALLED_APPS?\" % (\n                migration_name, app_label))\n        targets = [(app_label,",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 4010,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: The sqlmigrate command should only wrap SQL output with BEGIN/COMMIT when BOTH the migration is atomic AND the database supports rollbackable DDL (i.e., when connection.features.can_rollback_ddl is True). For databases like PostgreSQL and SQLite (which have can_rollback_ddl = True), the output shoul\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 4184,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/core/management/commands/sqlmigrate.py b/django/core/management/commands/sqlmigrate.py\n--- a/django/core/management/commands/sqlmigrate.py\n+++ b/django/core/management/commands/sqlmigrate.py\n@@ -55,8 +55,8 @@\n                 migration_name, app_label))\n         targets = [(app_label, migration.name)]\n \n-        # Show begin/end around output only for atomic migrations\n-        self.output_transaction = migration.atomic\n+        # Show begin/end around output only for atomic migrations and when the database supports rollbackable DDL\n+        self.output_transaction = migration.atomic and connection.features.can_rollback_ddl\n \n         # Make a plan that represents just the requested migrations and show SQL\n         # for it\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/core/management/commands/sqlmigrate.py b/django/core/management/commands/sqlmigrate.py\n--- a/django/core/management/commands/sqlmigrate.py\n+++ b/django/core/management/commands/sqlmigrate.py\n@@ -55,8 +55,8 @@\n                 migration_name, app_label))\n         targets = [(app_label, migration.name)]\n \n-        # Show begin/end around output only for atomic migrations\n-        self.output_transaction = migration.atomic\n+        # Show begin/end around output only for atomic migrations and when the database supports rollbackable DDL\n+        self.output_transaction = migration.atomic and connection.features.can_rollback_ddl\n \n         # Make a plan that represents just the requested migrations and show SQL\n         # for it\n",
+   "edits": [
+    "replaced 2 lines at django/core/management/commands/sqlmigrate.py:58"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 20271,
+  "output_tokens": 466,
+  "seconds": 12.2,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 12.2
+}

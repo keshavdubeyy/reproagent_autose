@@ -1,0 +1,211 @@
+{
+ "instance_id": "django__django-16527",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/django__django-16527/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "django/contrib/admin/templatetags/admin_modify.py:submit_row"
+ ],
+ "paged_in": [],
+ "plan": [
+  "submit_row: Update the condition for 'show_save_as_new' to include 'has_add_permission' because 'Save as new' is an add operation and requires add permission."
+ ],
+ "new_methods": [],
+ "statements": 0,
+ "tests_before": 0,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "inconclusive",
+ "evidence_lines": 0,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "submit_row",
+    "observed": "The 'show_save_as_new' button is displayed even when the user lacks add permission because the condition for 'show_save_as_new' does not include 'has_add_permission'.",
+    "expected": "The 'show_save_as_new' button should only be displayed when the user has both change permission and add permission.",
+    "cause": "The line 'show_save_as_new': not is_popup and has_change_permission and change and save_as, does not include 'has_add_permission', leading to the incorrect display of the 'Save as new' button.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 5,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 1906,
+    "output_tokens": 21,
+    "seconds": 0.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "submit_row"
+      },
+      "result": "django/contrib/admin/templatetags/admin_modify.py:submit_row (lines 61-112):\ndef submit_row(context):\n    \"\"\"\n    Display the row of buttons for delete and save.\n    \"\"\"\n    add = context[\"add\"]\n    change = context[\"change\"]\n    is_popup = context[\"is_popup\"]\n    save_as = context[\"save_as\"]\n    show_save = context.get(\"show_save\", True)\n    show_save_and_add_another = context.get(\"show_save_and_add_another\", True)\n    show_save_and_continue = context.get(\"show_save_and_continue\", True)\n    has_add_permission = context[\"has_add_permission\"]\n    has_change_permission = context[\"has_change_permission\"]\n    has_view_permission = context[\"has_view_permission\"]\n    has_editable_inline_admin_formsets = context[\"has_editable_inline_admin_formsets\"]\n    can_save = (\n        (has_change_permission and change)\n        or (has_add_permission and add)\n        or has_editable_inline_admin_formsets\n    )\n    can_save_and_add_another = (\n        has_add_permission\n        and not is_popup\n        and (not save_as or add)\n        and can_save\n        and show_save_and_add_another\n    )\n    can_save_and_continue = (\n        not is_popup and can_save and has_view_permission and show_save_and_continue\n    )\n    can_change = has_change_permission or has_editable_inline_admin_formsets\n    ctx = Context(context)\n    ctx.update(\n        {\n            \"can_change\": can_change,\n            \"show_delete_link\": (\n                not is_popup\n                and context[\"has_delete_permission\"]\n                and change\n                and context.get(\"show_delete\", True)\n            ),\n            \"show_save_as_new\": not is_popup\n            and has_change_permission\n            and change\n            and save_as,\n            \"show_save_and_add_another\": can_save_and_add_another,\n            \"show_save_and_continue\": can_save_and_continue,\n            \"show_save\": show_save and can_save,\n            \"show_close\": not (show_save and can_save),\n        }\n    )\n    return ctx",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2378,
+    "output_tokens": 134,
+    "seconds": 1.9,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "submit_row",
+       "observed": "The 'show_save_as_new' button is displayed even when the user lacks add permission because the condition for 'show_save_as_new' does not include 'has_add_permission'.",
+       "expected": "The 'show_save_as_new' button should only be displayed when the user has both change permission and add permission.",
+       "cause": "The line 'show_save_as_new': not is_popup and has_change_permission and change and save_as, does not include 'has_add_permission', leading to the incorrect display of the 'Save as new' button."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 2538,
+    "output_tokens": 135,
+    "seconds": 1.8,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "old": "            \"show_save_as_new\": not is_popup\n            and has_change_permission\n            and change\n            and save_as,",
+       "new": "            \"show_save_as_new\": not is_popup\n            and has_add_permission\n            and has_change_permission\n            and change\n            and save_as,",
+       "justification": "The root cause is the missing 'has_add_permission' check in the 'show_save_as_new' condition. Adding this check ensures that the 'Save as new' button is only displayed when the user has both add and change permissions.",
+       "function": "submit_row"
+      },
+      "result": "Done: replaced 4 lines at django/contrib/admin/templatetags/admin_modify.py:102. The function now reads:\ndef submit_row(context):\n    \"\"\"\n    Display the row of buttons for delete and save.\n    \"\"\"\n    add = context[\"add\"]\n    change = context[\"change\"]\n    is_popup = context[\"is_popup\"]\n    save_as = context[\"save_as\"]\n    show_save = context.get(\"show_save\", True)\n    show_save_and_add_another = context.get(\"show_save_and_add_another\", True)\n    show_save_and_continue = context.get(\"show_save_and_continue\", True)\n    has_add_permission = context[\"has_add_permission\"]\n    has_change_permission = context[\"has_change_permission\"]\n    has_view_permission = context[\"has_view_permission\"]\n    has_editable_inline_admin_formsets = context[\"has_editable_inline_admin_formsets\"]\n    can_save = (\n        (has_change_permission and change)\n        or (has_add_permission and add)\n        or has_editable_inline_admin_formsets\n    )\n    can_save_and_add_another = (\n        has_add_permission\n        and not is_popup\n        and (not save_as or add)\n        and can_save\n        and show_save_and_add_another\n    )\n    can_save_and_continue = (\n        not is_popup and can_save and has_view_permission and show_save_and_continue\n    )\n    can_change = has_change_permission or has_editable_inline_admin_",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 2983,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "CANNOT TELL: none of the report's lines can show whether your change fixes the bug, so this\ncheck cannot judge it. Nothing else broke.\n- the report's example code behaves exactly as before your change\nThe report expects: The 'Save as new' button should only be displayed when the user has both change permission and add permission, as the operation creates a new object.\nThe 'Save as new' button should only be displayed when the user has both change and add permissions for the model.\nRely on your reasoning about the root cause. If you are confident the change removes it, submit; otherwise\nimprove it and run_check again.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 0,
+       "bug_rows": 0,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 4,
+    "content": "",
+    "prompt_tokens": 3145,
+    "output_tokens": 15,
+    "seconds": 0.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "submit",
+      "args": {},
+      "result": "Submitted.",
+      "code_changed": false,
+      "outcome": "submitted"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "submitted",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/django/contrib/admin/templatetags/admin_modify.py b/django/contrib/admin/templatetags/admin_modify.py\n--- a/django/contrib/admin/templatetags/admin_modify.py\n+++ b/django/contrib/admin/templatetags/admin_modify.py\n@@ -100,6 +100,7 @@\n                 and context.get(\"show_delete\", True)\n             ),\n             \"show_save_as_new\": not is_popup\n+            and has_add_permission\n             and has_change_permission\n             and change\n             and save_as,\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/django/contrib/admin/templatetags/admin_modify.py b/django/contrib/admin/templatetags/admin_modify.py\n--- a/django/contrib/admin/templatetags/admin_modify.py\n+++ b/django/contrib/admin/templatetags/admin_modify.py\n@@ -100,6 +100,7 @@\n                 and context.get(\"show_delete\", True)\n             ),\n             \"show_save_as_new\": not is_popup\n+            and has_add_permission\n             and has_change_permission\n             and change\n             and save_as,\n",
+   "edits": [
+    "replaced 4 lines at django/contrib/admin/templatetags/admin_modify.py:102"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 0,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [],
+    "bug_rows": 0,
+    "bug_rows_fixed": 0,
+    "tests_run": 0,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": []
+   },
+   "score": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "verdict": "inconclusive",
+   "paged_in": []
+  }
+ ],
+ "usage": {
+  "calls": 6,
+  "prompt_tokens": 14008,
+  "output_tokens": 380,
+  "seconds": 10.1,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 10.1
+}

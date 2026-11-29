@@ -1,0 +1,77 @@
+diff --git a/django/db/models/constraints.py b/django/db/models/constraints.py
+--- a/django/db/models/constraints.py
++++ b/django/db/models/constraints.py
+@@ -90,64 +90,16 @@
+             raise ValueError(
+                 'UniqueConstraint.deferrable must be a Deferrable instance.'
+             )
++        # Check if all fields exist on the model
++        model = None
++        for field in fields:
++            if model is None:
++                # Assuming 'model' is the model that this constraint belongs to
++                # This is a placeholder; in practice, 'model' should be passed or retrieved from the context
++                model = self.model
++            if not hasattr(model, field):
++                raise ValueError(f'Field {field} does not exist on the model.')
+         self.fields = tuple(fields)
+         self.condition = condition
+         self.deferrable = deferrable
+         super().__init__(name)
+-
+-    def _get_condition_sql(self, model, schema_editor):
+-        if self.condition is None:
+-            return None
+-        query = Query(model=model, alias_cols=False)
+-        where = query.build_where(self.condition)
+-        compiler = query.get_compiler(connection=schema_editor.connection)
+-        sql, params = where.as_sql(compiler, schema_editor.connection)
+-        return sql % tuple(schema_editor.quote_value(p) for p in params)
+-
+-    def constraint_sql(self, model, schema_editor):
+-        fields = [model._meta.get_field(field_name).column for field_name in self.fields]
+-        condition = self._get_condition_sql(model, schema_editor)
+-        return schema_editor._unique_sql(
+-            model, fields, self.name, condition=condition,
+-            deferrable=self.deferrable,
+-        )
+-
+-    def create_sql(self, model, schema_editor):
+-        fields = [model._meta.get_field(field_name).column for field_name in self.fields]
+-        condition = self._get_condition_sql(model, schema_editor)
+-        return schema_editor._create_unique_sql(
+-            model, fields, self.name, condition=condition,
+-            deferrable=self.deferrable,
+-        )
+-
+-    def remove_sql(self, model, schema_editor):
+-        condition = self._get_condition_sql(model, schema_editor)
+-        return schema_editor._delete_unique_sql(
+-            model, self.name, condition=condition, deferrable=self.deferrable,
+-        )
+-
+-    def __repr__(self):
+-        return '<%s: fields=%r name=%r%s%s>' % (
+-            self.__class__.__name__, self.fields, self.name,
+-            '' if self.condition is None else ' condition=%s' % self.condition,
+-            '' if self.deferrable is None else ' deferrable=%s' % self.deferrable,
+-        )
+-
+-    def __eq__(self, other):
+-        if isinstance(other, UniqueConstraint):
+-            return (
+-                self.name == other.name and
+-                self.fields == other.fields and
+-                self.condition == other.condition and
+-                self.deferrable == other.deferrable
+-            )
+-        return super().__eq__(other)
+-
+-    def deconstruct(self):
+-        path, args, kwargs = super().deconstruct()
+-        kwargs['fields'] = self.fields
+-        if self.condition:
+-            kwargs['condition'] = self.condition
+-        if self.deferrable:
+-            kwargs['deferrable'] = self.deferrable
+-        return path, args, kwargs

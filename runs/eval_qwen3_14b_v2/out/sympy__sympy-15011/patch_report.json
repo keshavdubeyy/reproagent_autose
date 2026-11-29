@@ -1,0 +1,219 @@
+{
+ "instance_id": "sympy__sympy-15011",
+ "model": "qwen3:14b",
+ "repro_from": "runs/eval_qwen3_14b_v2/out/sympy__sympy-15011/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/utilities/lambdify.py:_EvaluatorPrinter._preprocess",
+  "sympy/utilities/lambdify.py:_EvaluatorPrinter._is_safe_ident",
+  "sympy/utilities/lambdify.py:_EvaluatorPrinter",
+  "sympy/utilities/lambdify.py:lambdify",
+  "sympy/utilities/iterables.py:flatten"
+ ],
+ "paged_in": [
+  "sympy/utilities/lambdify.py:lambdify",
+  "sympy/utilities/iterables.py:flatten"
+ ],
+ "plan": [
+  "doprint: Add a check for MatrixSymbol in the args loop in _preprocess, and handle it similarly to Symbol by checking if the name is a safe identifier or dummify is True, replacing it with a dummy variable if needed.",
+  "_is_safe_ident: Modify the _is_safe_ident method to correctly handle MatrixSymbol names with special characters by checking if the name is a valid Python identifier using the isidentifier() method instead of the hardcoded regular expression.",
+  "_preprocess: Update the _preprocess method to handle MatrixSymbol objects by checking if the name is a safe identifier or if dummify is True, and replace it with a dummy variable if needed, similar to how Symbol objects are handled."
+ ],
+ "new_methods": [],
+ "statements": 6,
+ "tests_before": 83,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "evidence_lines": 2,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_preprocess",
+    "observed": "The code raises a SyntaxError when handling MatrixSymbol names with special characters like '{v}' even when dummify=True. This is because the code does not handle MatrixSymbol objects in the args loop, leading to incorrect processing of such names.",
+    "expected": "The code should handle MatrixSymbol objects similarly to Symbol objects by checking if the name is a safe identifier or if dummify is True, and replace it with a dummy variable if needed.",
+    "cause": "The code does not handle MatrixSymbol objects in the args loop, leading to incorrect processing of such names. This is because the code does not check for MatrixSymbol objects and does not replace them with dummy variables if needed, even when dummify=True.",
+    "step": 1
+   },
+   {
+    "function": "_is_safe_ident",
+    "observed": "The _is_safe_ident method is incorrectly identifying MatrixSymbol names with special characters as invalid, leading to a NameError when handling such names.",
+    "expected": "The _is_safe_ident method should use the isidentifier() method to check if an identifier is valid, which would correctly handle MatrixSymbol names with special characters.",
+    "cause": "The _is_safe_ident method uses a hardcoded regular expression to check if an identifier is valid, which does not account for MatrixSymbol names with special characters like '{v}'. This is causing the method to incorrectly identify such names as invalid, even when dummify=True.",
+    "step": 5
+   },
+   {
+    "function": "_is_safe_ident",
+    "observed": "The _is_safe_ident method is incorrectly identifying MatrixSymbol names with special characters as invalid, leading to a NameError when handling such names.",
+    "expected": "The _is_safe_ident method should use the isidentifier() method to check if an identifier is valid, which would correctly handle MatrixSymbol names with special characters.",
+    "cause": "The _is_safe_ident method is using a hardcoded regular expression to check if an identifier is valid, which does not account for MatrixSymbol names with special characters like '{v}'. This is causing the method to incorrectly identify such names as invalid, even when dummify=True.",
+    "step": 10
+   },
+   {
+    "function": "_is_safe_ident",
+    "observed": "The _is_safe_ident method is incorrectly identifying MatrixSymbol names with special characters as invalid, leading to a NameError when handling such names.",
+    "expected": "The _is_safe_ident method should use the isidentifier() method to check if an identifier is valid, which would correctly handle MatrixSymbol names with special characters.",
+    "cause": "The _is_safe_ident method is using a hardcoded regular expression to check if an identifier is valid, which does not account for MatrixSymbol names with special characters like '{v}'. This is causing the method to incorrectly identify such names as invalid, even when dummify=True.",
+    "step": 13
+   },
+   {
+    "function": "_is_safe_ident",
+    "observed": "The _is_safe_ident method is incorrectly identifying MatrixSymbol names with special characters as invalid, leading to a NameError when handling such names.",
+    "expected": "The _is_safe_ident method should use the isidentifier() method to check if an identifier is valid, which would correctly handle MatrixSymbol names with special characters.",
+    "cause": "The _is_safe_ident method is using a hardcoded regular expression to check if an identifier is valid, which does not account for MatrixSymbol names with special characters like '{v}'. This is causing the method to incorrectly identify such names as invalid, even when dummify=True.",
+    "step": 16
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": null,
+  "turns_used": 18,
+  "budget_exhausted": true
+ },
+ "diff": "diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py\n--- a/sympy/utilities/lambdify.py\n+++ b/sympy/utilities/lambdify.py\n@@ -726,6 +726,15 @@\n             elif isinstance(arg, DeferredVector):\n                 argstrs.append(str(arg))\n             elif isinstance(arg, Symbol):\n+                argrep = self._argrepr(arg)\n+\n+                if dummify or not self._is_safe_ident(argrep):\n+                    dummy = Dummy()\n+                    argstrs.append(self._argrepr(dummy))\n+                    expr = self._subexpr(expr, {arg: dummy})\n+                else:\n+                    argstrs.append(argrep)\n+            elif isinstance(arg, MatrixSymbol):\n                 argrep = self._argrepr(arg)\n \n                 if dummify or not self._is_safe_ident(argrep):\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py\n--- a/sympy/utilities/lambdify.py\n+++ b/sympy/utilities/lambdify.py\n@@ -726,6 +726,15 @@\n             elif isinstance(arg, DeferredVector):\n                 argstrs.append(str(arg))\n             elif isinstance(arg, Symbol):\n+                argrep = self._argrepr(arg)\n+\n+                if dummify or not self._is_safe_ident(argrep):\n+                    dummy = Dummy()\n+                    argstrs.append(self._argrepr(dummy))\n+                    expr = self._subexpr(expr, {arg: dummy})\n+                else:\n+                    argstrs.append(argrep)\n+            elif isinstance(arg, MatrixSymbol):\n                 argrep = self._argrepr(arg)\n \n                 if dummify or not self._is_safe_ident(argrep):\n",
+   "edits": [
+    "replaced 9 lines at sympy/utilities/lambdify.py:728"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 1,
+    "changed": 3,
+    "expected": 0,
+    "observed_gone": 0,
+    "still_observed": 0,
+    "same_error": 0,
+    "wrong": [
+     2
+    ],
+    "bug_rows": 2,
+    "bug_rows_fixed": 0,
+    "tests_run": 83,
+    "regressions": [
+     "sympy/utilities/tests/test_lambdify.py::test_dummification",
+     "sympy/utilities/tests/test_lambdify.py::test_str_args"
+    ],
+    "newly_pass": [],
+    "regression_errors": {
+     "sympy/utilities/tests/test_lambdify.py::test_dummification": "fail: NameError: name 'MatrixSymbol' is not defined",
+     "sympy/utilities/tests/test_lambdify.py::test_str_args": "fail: NameError: name 'MatrixSymbol' is not defined"
+    },
+    "rows": [
+     {
+      "i": 0,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 1,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 2,
+      "before": "",
+      "after": "NameError: name 'MatrixSymbol' is not defined",
+      "frames": [
+       [
+        "sympy/utilities/lambdify.py",
+        458
+       ],
+       [
+        "sympy/utilities/lambdify.py",
+        663
+       ],
+       [
+        "sympy/utilities/lambdify.py",
+        737
+       ]
+      ],
+      "broke": true,
+      "changed": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "SyntaxError: invalid syntax (<lambdifygenerated-3>, line 1)",
+      "after": "NameError: name 'MatrixSymbol' is not defined",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/utilities/lambdify.py",
+        458
+       ],
+       [
+        "sympy/utilities/lambdify.py",
+        663
+       ],
+       [
+        "sympy/utilities/lambdify.py",
+        737
+       ]
+      ],
+      "changed": true
+     },
+     {
+      "i": 4,
+      "before": "",
+      "after": ""
+     },
+     {
+      "i": 5,
+      "before": "SyntaxError: invalid syntax (<lambdifygenerated-4>, line 1)",
+      "after": "NameError: name 'MatrixSymbol' is not defined",
+      "was_bug": true,
+      "frames": [
+       [
+        "sympy/utilities/lambdify.py",
+        458
+       ],
+       [
+        "sympy/utilities/lambdify.py",
+        663
+       ],
+       [
+        "sympy/utilities/lambdify.py",
+        737
+       ]
+      ],
+      "changed": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    -2,
+    -1,
+    0,
+    0,
+    0,
+    1
+   ],
+   "paged_in": [
+    "sympy/utilities/lambdify.py:lambdify",
+    "sympy/utilities/iterables.py:flatten"
+   ]
+  }
+ ],
+ "usage": {
+  "calls": 19,
+  "prompt_tokens": 114759,
+  "output_tokens": 1925,
+  "seconds": 36.4,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 39.2
+}

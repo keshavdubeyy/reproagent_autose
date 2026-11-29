@@ -1,0 +1,38 @@
+diff --git a/sympy/physics/units/util.py b/sympy/physics/units/util.py
+--- a/sympy/physics/units/util.py
++++ b/sympy/physics/units/util.py
+@@ -32,6 +32,23 @@
+ 
+     res_exponents = camat.solve_least_squares(exprmat, method=None)
+     return res_exponents
++
++
++def _are_units_compatible(expr, target_units, unit_system):
++    from sympy.physics.units import Dimension
++
++    dimension_system = unit_system.get_dimension_system()
++
++    expr_dim = Dimension(unit_system.get_dimensional_expr(expr))
++    dim_dependencies = dimension_system.get_dimensional_dependencies(expr_dim, mark_dimensionless=True)
++    target_dims = [Dimension(unit_system.get_dimensional_expr(x)) for x in target_units]
++    canon_dim_units = [i for x in target_dims for i in dimension_system.get_dimensional_dependencies(x, mark_dimensionless=True)]
++    canon_expr_units = {i for i in dim_dependencies}
++
++    if not canon_expr_units.issubset(set(canon_dim_units)):
++        return False
++
++    return True
+ 
+ 
+ def convert_to(expr, target_units, unit_system="SI"):
+@@ -83,6 +100,10 @@
+ 
+     if not isinstance(target_units, (Iterable, Tuple)):
+         target_units = [target_units]
++
++    # Check if target_units are compatible with the units in expr
++    if not _are_units_compatible(expr, target_units, unit_system):
++        return expr
+ 
+     if isinstance(expr, Add):
+         return Add.fromiter(convert_to(i, target_units, unit_system) for i in expr.args)

@@ -1,0 +1,236 @@
+{
+ "instance_id": "sympy__sympy-23262",
+ "model": "qwen3:14b",
+ "repro_from": "workspaces/sympy__sympy-23262/repro.json",
+ "status": "patched",
+ "profile": "slm14",
+ "mode": "tools",
+ "targets": [
+  "sympy/utilities/lambdify.py:_recursive_to_string",
+  "sympy/utilities/lambdify.py:_EvaluatorPrinter.doprint"
+ ],
+ "paged_in": [],
+ "plan": [
+  "_recursive_to_string: Modify the line `return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right` to check if the iterable has only one element. If so, append a comma after the single element to ensure the tuple is correctly formatted as `(1,)`."
+ ],
+ "new_methods": [],
+ "statements": 6,
+ "tests_before": 117,
+ "best": 0,
+ "verified": false,
+ "confirmed": false,
+ "verdict": "confirmed",
+ "evidence_lines": 3,
+ "tests_frozen": [],
+ "enforcement": {
+  "causes": [
+   {
+    "function": "_recursive_to_string",
+    "observed": "The code does not add a comma for single-element tuples, leading to incorrect Python code generation. For example, a single-element tuple is generated as '(1)' instead of '(1,)', which causes Python to interpret it as an integer rather than a tuple.",
+    "expected": "The code should generate a tuple with a comma for single-element tuples, such as '(1,)' to ensure it is interpreted as a tuple in Python.",
+    "cause": "The line `return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right` does not handle single-element tuples correctly by not appending a comma after the single element.",
+    "step": 1
+   }
+  ],
+  "edits_refused_no_cause": 0,
+  "large_edits_refused": 0,
+  "large_edits_justified": [],
+  "submits_refused": 0,
+  "confirmed_at_check": 0,
+  "turns_used": 4,
+  "budget_exhausted": false
+ },
+ "trajectory": {
+  "turns": [
+   {
+    "turn": 0,
+    "content": "",
+    "prompt_tokens": 2658,
+    "output_tokens": 22,
+    "seconds": 1.2,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "view_code",
+      "args": {
+       "function": "_recursive_to_string"
+      },
+      "result": "sympy/utilities/lambdify.py:_recursive_to_string (lines 948-968):\ndef _recursive_to_string(doprint, arg):\n    \"\"\"Functions in lambdify accept both SymPy types and non-SymPy types such as python\n    lists and tuples. This method ensures that we only call the doprint method of the\n    printer with SymPy types (so that the printer safely can use SymPy-methods).\"\"\"\n    from sympy.matrices.common import MatrixOperations\n    from sympy.core.basic import Basic\n\n    if isinstance(arg, (Basic, MatrixOperations)):\n        return doprint(arg)\n    elif iterable(arg):\n        if isinstance(arg, list):\n            left, right = \"[]\"\n        elif isinstance(arg, tuple):\n            left, right = \"()\"\n        else:\n            raise NotImplementedError(\"unhandled type: %s, %s\" % (type(arg), arg))\n        return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right\n    elif isinstance(arg, str):\n        return arg\n    else:\n        return doprint(arg)",
+      "code_changed": false,
+      "outcome": "view_in_prompt"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 1,
+    "content": "",
+    "prompt_tokens": 2929,
+    "output_tokens": 161,
+    "seconds": 2.3,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "state_cause",
+      "args": {
+       "function": "_recursive_to_string",
+       "observed": "The code does not add a comma for single-element tuples, leading to incorrect Python code generation. For example, a single-element tuple is generated as '(1)' instead of '(1,)', which causes Python to interpret it as an integer rather than a tuple.",
+       "expected": "The code should generate a tuple with a comma for single-element tuples, such as '(1,)' to ensure it is interpreted as a tuple in Python.",
+       "cause": "The line `return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right` does not handle single-element tuples correctly by not appending a comma after the single element."
+      },
+      "result": "Root cause recorded. Now make the smallest edit that removes it, then run_check.",
+      "code_changed": false,
+      "outcome": "cause_recorded"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 2,
+    "content": "",
+    "prompt_tokens": 3116,
+    "output_tokens": 108,
+    "seconds": 1.5,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "replace",
+      "args": {
+       "function": "_recursive_to_string",
+       "old": "        return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right",
+       "new": "        elements = [(_recursive_to_string(doprint, e)) for e in arg]\n        if len(arg) == 1:\n            return left + elements[0] + ', ' + right\n        return left + ', '.join(elements) + right"
+      },
+      "result": "Done: replaced 1 lines at sympy/utilities/lambdify.py:964. The function now reads:\ndef _recursive_to_string(doprint, arg):\n    \"\"\"Functions in lambdify accept both SymPy types and non-SymPy types such as python\n    lists and tuples. This method ensures that we only call the doprint method of the\n    printer with SymPy types (so that the printer safely can use SymPy-methods).\"\"\"\n    from sympy.matrices.common import MatrixOperations\n    from sympy.core.basic import Basic\n\n    if isinstance(arg, (Basic, MatrixOperations)):\n        return doprint(arg)\n    elif iterable(arg):\n        if isinstance(arg, list):\n            left, right = \"[]\"\n        elif isinstance(arg, tuple):\n            left, right = \"()\"\n        else:\n            raise NotImplementedError(\"unhandled type: %s, %s\" % (type(arg), arg))\n        elements = [(_recursive_to_string(doprint, e)) for e in arg]\n        if len(arg) == 1:\n            return left + elements[0] + ', ' + right\n        return left + ', '.join(elements) + right\n    elif isinstance(arg, str):\n        return arg\n    else:\n        return doprint(arg)",
+      "code_changed": true,
+      "outcome": "edit_applied"
+     }
+    ],
+    "calls_dropped": 0
+   },
+   {
+    "turn": 3,
+    "content": "",
+    "prompt_tokens": 3501,
+    "output_tokens": 16,
+    "seconds": 0.4,
+    "context_shrunk": false,
+    "calls": [
+     {
+      "tool": "run_check",
+      "args": {},
+      "result": "FIXED: every line that showed the bug now works and nothing else broke.\n- `inspect.getsource(lambdify([], tuple([1])))`: matches the expected result. Before: \"'def _lambdifygenerated():\\\\n    return (1)\\\\n'\"; after: \"'def _lambdifygenerated():\\\\n    return (1, )\\\\n'\"\n- `'def _lambdifygenerated():\\n    return (1)\\n'`: still shows the wrong (observed) result. Before: \"'def _lambdifygenerated():\\\\n    return (1)\\\\n'\"; after: \"'def _lambdifygenerated():\\\\n    return (1)\\\\n'\"\n- `import inspect; from sympy import lambdify; inspect.getsource(lambdify([], tuple([1])))`: matches the expected result. Before: \"'def _lambdifygenerated():\\\\n    return (1)\\\\n'\"; after: \"'def _lambdifygenerated():\\\\n    return (1, )\\\\n'\"\nThe report expects: lambdify with a single-element tuple should generate Python code that returns a tuple, e.g., 'def _lambdifygenerated():\\n    return (1,)\\n'\nThe generated Python code should return a tuple with a comma after the single element, e.g., `return (1,)`.\nThe 117 existing tests of the edited module still pass.\nThese lines cannot tell whether your fix works, so they do not count:\n- `'def _lambdifygenerated():\\n    return (1)\\n'`: never runs the code you may edit\nCall submit.",
+      "code_changed": false,
+      "check": {
+       "n": 0,
+       "became_best": true,
+       "bug_rows_fixed": 2,
+       "bug_rows": 3,
+       "regressions": 0,
+       "broke": 0,
+       "confirmed": false,
+       "paged_in": []
+      },
+      "outcome": "check_ran"
+     }
+    ],
+    "calls_dropped": 0
+   }
+  ],
+  "stop": "fixed_at_check",
+  "tool_steps": 18
+ },
+ "diff": "diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py\n--- a/sympy/utilities/lambdify.py\n+++ b/sympy/utilities/lambdify.py\n@@ -961,7 +961,10 @@\n             left, right = \"()\"\n         else:\n             raise NotImplementedError(\"unhandled type: %s, %s\" % (type(arg), arg))\n-        return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right\n+        elements = [(_recursive_to_string(doprint, e)) for e in arg]\n+        if len(arg) == 1:\n+            return left + elements[0] + ', ' + right\n+        return left + ', '.join(elements) + right\n     elif isinstance(arg, str):\n         return arg\n     else:\n",
+ "attempts": [
+  {
+   "n": 0,
+   "step": 3,
+   "diff": "diff --git a/sympy/utilities/lambdify.py b/sympy/utilities/lambdify.py\n--- a/sympy/utilities/lambdify.py\n+++ b/sympy/utilities/lambdify.py\n@@ -961,7 +961,10 @@\n             left, right = \"()\"\n         else:\n             raise NotImplementedError(\"unhandled type: %s, %s\" % (type(arg), arg))\n-        return left +', '.join(_recursive_to_string(doprint, e) for e in arg) + right\n+        elements = [(_recursive_to_string(doprint, e)) for e in arg]\n+        if len(arg) == 1:\n+            return left + elements[0] + ', ' + right\n+        return left + ', '.join(elements) + right\n     elif isinstance(arg, str):\n         return arg\n     else:\n",
+   "edits": [
+    "replaced 1 lines at sympy/utilities/lambdify.py:964"
+   ],
+   "errors": [],
+   "check": {
+    "fixed": 0,
+    "broke": 0,
+    "changed": 2,
+    "expected": 2,
+    "observed_gone": 0,
+    "still_observed": 1,
+    "same_error": 0,
+    "wrong": [
+     2
+    ],
+    "bug_rows": 3,
+    "bug_rows_fixed": 2,
+    "tests_run": 117,
+    "regressions": [],
+    "newly_pass": [],
+    "regression_errors": {},
+    "rows": [
+     {
+      "i": 0,
+      "before": "'def _lambdifygenerated():\\n    return (1)\\n'",
+      "after": "'def _lambdifygenerated():\\n    return (1, )\\n'",
+      "was_bug": true,
+      "changed": true,
+      "expected": true,
+      "bug_gone": true
+     },
+     {
+      "i": 1,
+      "before": "'def _lambdifygenerated():\\n    return (1,)\\n'",
+      "after": "'def _lambdifygenerated():\\n    return (1,)\\n'"
+     },
+     {
+      "i": 2,
+      "before": "'def _lambdifygenerated():\\n    return (1)\\n'",
+      "after": "'def _lambdifygenerated():\\n    return (1)\\n'",
+      "was_bug": true,
+      "still_observed": true,
+      "wrong": true
+     },
+     {
+      "i": 3,
+      "before": "'def _lambdifygenerated():\\n    return (1, 2)\\n'",
+      "after": "'def _lambdifygenerated():\\n    return (1, 2)\\n'"
+     },
+     {
+      "i": 4,
+      "before": "'def _lambdifygenerated():\\n    return (1, 2)\\n'",
+      "after": "'def _lambdifygenerated():\\n    return (1, 2)\\n'"
+     },
+     {
+      "i": 5,
+      "before": "'def _lambdifygenerated():\\n    return (1)\\n'",
+      "after": "'def _lambdifygenerated():\\n    return (1, )\\n'",
+      "was_bug": true,
+      "changed": true,
+      "expected": true,
+      "bug_gone": true
+     }
+    ]
+   },
+   "score": [
+    1,
+    0,
+    0,
+    2,
+    0,
+    -1,
+    1
+   ],
+   "verdict": "confirmed"
+  }
+ ],
+ "usage": {
+  "calls": 5,
+  "prompt_tokens": 13844,
+  "output_tokens": 396,
+  "seconds": 7.7,
+  "overflow_risk": 0,
+  "shrunk": 0,
+  "trimmed": 0,
+  "thinking_chars": 0
+ },
+ "seconds": 10.7
+}

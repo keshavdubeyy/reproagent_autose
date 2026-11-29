@@ -1,0 +1,25 @@
+diff --git a/sympy/physics/units/unitsystem.py b/sympy/physics/units/unitsystem.py
+--- a/sympy/physics/units/unitsystem.py
++++ b/sympy/physics/units/unitsystem.py
+@@ -154,6 +154,7 @@
+         Return tuple with scale factor expression and dimension expression.
+         """
+         from sympy.physics.units import Quantity
++        from sympy import exp, sin, cos, log
+         if isinstance(expr, Quantity):
+             return expr.scale_factor, expr.dimension
+         elif isinstance(expr, Mul):
+@@ -190,6 +191,13 @@
+                 dim /= idim**count
+             return factor, dim
+         elif isinstance(expr, Function):
++            # Check if the function is transcendental and its argument is dimensionless
++            if expr.func in [exp, sin, cos, log]:
++                # Check if the argument is dimensionless
++                arg_factor, arg_dim = self._collect_factor_and_dimension(expr.args[0])
++                if self.get_dimension_system().is_dimensionless(arg_dim):
++                    return (expr.func(*(f[0] for f in [self._collect_factor_and_dimension(arg) for arg in expr.args])), Dimension(1))
++            # Default case: propagate the dimensions of the arguments
+             fds = [self._collect_factor_and_dimension(
+                 arg) for arg in expr.args]
+             return (expr.func(*(f[0] for f in fds)),
