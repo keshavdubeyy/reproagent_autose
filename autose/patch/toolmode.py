@@ -30,6 +30,7 @@ import json
 
 from autose.patch import check, prompts
 from autose.patch.edits import EditError, Workspace, apply_edits
+from autose.live import emit
 
 TOOL_OUT_CHARS = 2000
 KEEP_RECENT_TOOL_OUTPUTS = 4
@@ -335,6 +336,7 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
             msg["tool_calls"] = [{"function": {"name": c["name"], "arguments": c.get("arguments") or {}}} for c in calls]
         messages.append(msg)
         if not calls:
+            emit("fix_turn", turn=step, of=prof.tool_steps, thought=turn["content"][:1500], no_tool=True)
             nudges += 1
             turn["nudged"] = True
             if nudges >= MAX_NUDGES:
@@ -347,6 +349,7 @@ def tool_loop(job, llm, steps: list[str]) -> tuple[list[dict], int | None]:
         for c in calls[:3]:
             out, rec = traced(c, step)
             turn["calls"].append(rec)
+            emit("fix_call", turn=step, of=prof.tool_steps, thought=turn["content"][:1500], **rec)
             messages.append({"role": "tool", "content": out[:TOOL_OUT_CHARS], "tool_name": c.get("name", "")})
             if done:
                 break

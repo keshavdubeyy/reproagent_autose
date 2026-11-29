@@ -31,6 +31,7 @@ from autose.agents.llm import LLM
 from autose.agents.tools import SPECS, Tools
 from autose.retrieval.mentions import report_text
 from autose.trace import rank as trace_rank
+from autose.live import LiveLog
 
 BUDGET = {"cp1": 4, "cp23": 3, "cp4": 3, "reviewer": 3}
 
@@ -380,7 +381,7 @@ def run_instance(bug_report, index: dict, code_dir: str | Path, retrieval: dict,
     t0 = time.time()
     tools = Tools(index, code_dir)
     report = report_text(bug_report)
-    log: list = []
+    log: list = LiveLog("agent")    # a plain list; also feeds AUTOSE_LIVE when a demo sets it
 
     layer2 = [e["id"] for e in retrieval["entities"] if e["id"] in tools.entities]
     ran: set[str] = set()
