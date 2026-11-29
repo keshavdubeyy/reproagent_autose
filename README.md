@@ -50,30 +50,34 @@ next layer reads, so any layer can be re-run, evaluated or swapped out on its ow
 
 ```mermaid
 flowchart LR
-    BR(["📄 Bug report"]):::input
-    CODE(["📁 Repository<br/>at the buggy commit"]):::input
+    BR(["Bug report"]):::input
+    CODE(["Repository at<br/>the buggy commit"]):::input
 
     subgraph FIND["Find the faulty code"]
         direction LR
-        L1["<b>1 · Index</b><br/>AST entities<br/>+ code graph"]
-        L2["<b>2 · Retrieve</b><br/>mentions · BM25<br/>graph · embeddings"]
-        TR["<b>Trace</b><br/>run the report's<br/>example in a sandbox"]
-        L3["<b>3 · Locate</b><br/>explorer → report<br/>→ reviewer agents"]
+        L1["<b>1 · Index</b><br/>AST entities<br/>+ code graph"]:::step
+        L2["<b>2 · Retrieve</b><br/>mentions · BM25<br/>graph · embeddings"]:::step
+        TR["<b>Trace</b><br/>run the report's<br/>example in a sandbox"]:::step
+        L3["<b>3 · Locate</b><br/>explorer, report<br/>and reviewer agents"]:::step
     end
 
     subgraph FIX["Fix it"]
-        L4["<b>4 · Fix</b><br/>tool-calling loop<br/>with an enforced self-test"]
+        L4["<b>4 · Fix</b><br/>tool-calling loop<br/>with a self-test"]:::fix
     end
 
-    EV[["<b>Evaluator</b><br/>official SWE-bench<br/>hidden tests · Docker"]]:::eval
+    EV["<b>Evaluator</b><br/>SWE-bench<br/>hidden tests"]:::eval
 
     CODE --> L1 --> L2 --> L3
     BR --> L2
     L1 --> TR --> L3
     L3 -->|problem location| L4 -->|patch.diff| EV
 
-    classDef input fill:#eef6ff,stroke:#4a90d9
-    classDef eval fill:#fff4e5,stroke:#f0a030
+    classDef input fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0b1f44
+    classDef step fill:#f1f5f9,stroke:#475569,stroke-width:1.5px,color:#0f172a
+    classDef fix fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#052e16
+    classDef eval fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#451a03
+    style FIND fill:#f8fafc,stroke:#94a3b8,color:#0f172a
+    style FIX fill:#f0fdf4,stroke:#86efac,color:#052e16
 ```
 
 | # | Layer | What it does | Writes |
@@ -92,17 +96,23 @@ decides when an edit or a submit is allowed ([ADR 0014](docs/adr/0014-enforce-th
 
 ```mermaid
 flowchart TD
-    START(["Located functions + bug report"]) --> CAUSE
+    START(["Located functions + bug report"]):::input --> CAUSE
 
-    CAUSE["<b>state_cause</b><br/>function · observed · expected · cause + evidence"]
-    CAUSE --> EDIT{"<b>edit</b><br/>replace / write_function"}
-    EDIT -->|"rewrites more than half of the function<br/>without a justification"| REFUSE["❌ refused"]
+    CAUSE["<b>state_cause</b><br/>function · observed · expected<br/>cause + evidence"]:::step
+    CAUSE --> EDIT{"<b>edit</b><br/>replace or<br/>write_function"}:::step
+    EDIT -->|"rewrites over half the function<br/>without a justification"| REFUSE["refused"]:::bad
     REFUSE --> EDIT
-    EDIT --> CHECK["<b>run_check</b><br/>run the report's example + the module's tests<br/>on the original and the patched code"]
-    CHECK --> VERDICT{"four-state verdict"}
-    VERDICT -->|"✅ fixed"| SUBMIT(["<b>submit</b>"])
-    VERDICT -->|"🟡 partly fixed · ❔ can't tell · ❌ not fixed"| CAUSE
-    VERDICT -.->|"turns run out"| BEST(["keep the best-ranked attempt"])
+    EDIT --> CHECK["<b>run_check</b><br/>report's example + module's tests<br/>on original and patched code"]:::step
+    CHECK --> VERDICT{"four-state<br/>verdict"}:::step
+    VERDICT -->|"fixed"| SUBMIT(["<b>submit</b>"]):::good
+    VERDICT -->|"partly fixed · can't tell · not fixed"| CAUSE
+    VERDICT -.->|"turns run out"| BEST(["keep the best-ranked attempt"]):::eval
+
+    classDef input fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0b1f44
+    classDef step fill:#f1f5f9,stroke:#475569,stroke-width:1.5px,color:#0f172a
+    classDef good fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#052e16
+    classDef bad fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#450a0a
+    classDef eval fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#451a03
 ```
 
 | Rule | Why |
@@ -119,16 +129,23 @@ The answer key never reaches the pipeline. Only the evaluator reads it.
 
 ```mermaid
 flowchart LR
-    subgraph PUB["🔓 Public: the pipeline sees"]
-        A["bug report<br/>(issue text, steps, expected, observed)"]
-        B["code snapshot<br/>(no git history)"]
+    subgraph PUB["Public: the pipeline sees"]
+        A["bug report<br/>issue text, steps,<br/>expected, observed"]:::pub
+        B["code snapshot<br/>no git history"]:::pub
     end
-    subgraph PRIV["🔒 Private: only the evaluator sees"]
-        C["developers' fix<br/>(gold patch)"]
-        D["hidden tests<br/>FAIL_TO_PASS · PASS_TO_PASS"]
+    subgraph PRIV["Private: only the evaluator sees"]
+        C["developers' fix<br/>gold patch"]:::priv
+        D["hidden tests<br/>FAIL_TO_PASS<br/>PASS_TO_PASS"]:::priv
     end
-    PUB --> P["Autose pipeline"] -->|patch.diff| E["Evaluator"]
+    PUB --> P["<b>Autose pipeline</b>"]:::step -->|patch.diff| E["<b>Evaluator</b>"]:::eval
     PRIV --> E
+
+    classDef pub fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f44
+    classDef priv fill:#fee2e2,stroke:#dc2626,stroke-width:1.5px,color:#450a0a
+    classDef step fill:#f1f5f9,stroke:#475569,stroke-width:2px,color:#0f172a
+    classDef eval fill:#fef3c7,stroke:#d97706,stroke-width:2px,color:#451a03
+    style PUB fill:#eff6ff,stroke:#93c5fd,color:#0b1f44
+    style PRIV fill:#fef2f2,stroke:#fca5a5,color:#450a0a
 ```
 
 The report's `RootCause` field, which would give away the answer, is removed when the benchmark is built.
