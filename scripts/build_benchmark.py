@@ -1,4 +1,4 @@
-"""Build the SWE-bench Lite benchmark folder for Autose.
+"""Build the SWE-bench Lite benchmark folder for ReproAgent.
 
 Result:
   benchmarks/swe_bench_lite/

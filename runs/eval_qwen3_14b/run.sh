@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Autose pipeline on SWE-bench Lite: flask, seaborn, sympy with qwen3:14b (profile auto -> slm14).
+# ReproAgent pipeline on SWE-bench Lite: flask, seaborn, sympy with qwen3:14b (profile auto -> slm14).
 # One project at a time. Re-running continues where it stopped (--skip-existing; the evaluator
 # skips bugs already scored under the label).
 #

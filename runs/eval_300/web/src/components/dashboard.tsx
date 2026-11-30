@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Check, GitBranch, LayoutDashboard, ListTree, Lock, PlayCircle, ScrollText, X } from "lucide-react"
+import { Activity, AlertTriangle, ArrowUpRight, Blocks, Check, GitBranch, LayoutDashboard, ListTree, MessageSquare, ScrollText, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -12,14 +12,17 @@ import { cn } from "@/lib/utils"
 import type { RunData } from "@/types"
 import { Confetti, SidebarReaction, type Reaction } from "@/components/reactions"
 
-export type Page = "overview" | "bugs" | "pipeline" | "log" | "demo"
+export type Page = "overview" | "how" | "bugs" | "pipeline" | "log"
 export const PAGES: { key: Page; label: string; icon: typeof Activity }[] = [
   { key: "overview", label: "Overview", icon: LayoutDashboard },
+  { key: "how", label: "How it works", icon: Blocks },
   { key: "bugs", label: "Bugs", icon: ListTree },
   { key: "pipeline", label: "Pipeline", icon: GitBranch },
   { key: "log", label: "Log", icon: ScrollText },
-  { key: "demo", label: "Live demo", icon: PlayCircle },
 ]
+
+/* The agent chat is its own app (chat/), served by runs/demo/demo_server.py at "/" (this page is at /dashboard there). */
+export const CHAT_URL = location.protocol.startsWith("http") && location.pathname.startsWith("/dashboard") ? "/" : "http://127.0.0.1:8770/"
 
 export function Mark({ className }: { className?: string }) {
   return (
@@ -37,10 +40,10 @@ function RunStatus({ d }: { d: RunData }) {
     : <span className="inline-flex items-center gap-2 text-[13px] text-silver"><span className="size-2 rounded-full bg-silver" />{d.ended ? "Finished" : "Not running"}</span>
 }
 
-export function Sidebar({ d, page, onLock, show, leaving }: { d: RunData; page: Page; onLock: () => void; show: Reaction | null; leaving: boolean }) {
+export function Sidebar({ d, page, show, leaving }: { d: RunData; page: Page; show: Reaction | null; leaving: boolean }) {
   return (
     <aside className="dark sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col overflow-hidden bg-canvas px-4 py-5 text-pearl lg:flex">
-      <a href="#overview" className="flex items-center gap-2.5 px-2 text-[17px] font-[480] tracking-[0.01em]"><Mark />Autose</a>
+      <a href="#overview" className="flex items-center gap-2.5 px-2 text-[17px] font-[480] tracking-[0.01em]"><Mark />ReproAgent</a>
       <nav aria-label="Dashboard" className="mt-8 flex flex-col gap-1">
         {PAGES.map(({ key, label, icon: Icon }) => (
           <a key={key} href={`#${key}`} aria-current={page === key ? "page" : undefined}
@@ -51,6 +54,9 @@ export function Sidebar({ d, page, onLock, show, leaving }: { d: RunData; page: 
             {key === "log" && d.problems.length > 0 && <span className="ml-auto rounded-full bg-bad-bg px-2 text-[12px] text-bad">{d.problems.length}</span>}
           </a>
         ))}
+        <a href={CHAT_URL} className="t-action flex h-10 items-center gap-3 rounded-[40px] px-3.5 text-silver transition-colors duration-300 hover:bg-[rgba(156,180,232,0.08)] hover:text-pearl">
+          <MessageSquare className="size-[18px]" />Agent chat<ArrowUpRight className="ml-auto size-4" />
+        </a>
       </nav>
       <SidebarReaction d={d} show={show} leaving={leaving} />
       {show?.ok && !leaving && <Confetti key={show.src} origin={{ x: 0.5, y: 0.5 }} ms={show.ms} />}
@@ -65,18 +71,17 @@ export function Sidebar({ d, page, onLock, show, leaving }: { d: RunData; page: 
             <dt className="text-silver">Free disk</dt><dd className="text-right tabular-nums">{d.freeGb.toFixed(0)} GB</dd>
           </dl>
         </div>
-        <Button variant="secondary" onClick={onLock} className="w-full"><Lock />Show IN USE note</Button>
       </div>
     </aside>
   )
 }
 
-export function Topbar({ d, page, left, onLock }: { d: RunData; page: Page; left: number; onLock: () => void }) {
+export function Topbar({ d, page, left }: { d: RunData; page: Page; left: number }) {
   const title = PAGES.find((p) => p.key === page)?.label
   return (
     <header className="sticky top-0 z-30 border-b border-[rgba(39,39,53,0.1)] bg-[rgba(247,246,253,0.85)] backdrop-blur-[20px]">
       <div className="flex h-16 items-center gap-4 px-4 sm:px-6">
-        <a href="#overview" className="dark flex size-9 items-center justify-center rounded-full bg-canvas lg:hidden" aria-label="Autose"><Mark className="size-5" /></a>
+        <a href="#overview" className="dark flex size-9 items-center justify-center rounded-full bg-canvas lg:hidden" aria-label="ReproAgent"><Mark className="size-5" /></a>
         <div className="min-w-0">
           <h1 className="text-[20px] font-[480] leading-tight tracking-[0.01em] text-ink">{title}</h1>
           <p className="truncate text-[12.5px] text-subdued">300 SWE-bench Lite bugs · located, fixed, self-tested, then graded by hidden tests</p>
@@ -85,13 +90,13 @@ export function Topbar({ d, page, left, onLock }: { d: RunData; page: Page; left
           <span className="hidden items-center gap-2 rounded-full bg-white px-3.5 py-2 text-[13px] text-subdued shadow-[0_0_3px_rgba(28,28,35,0.09)] sm:inline-flex">
             {d.refresh ? <><span className="m-breathe size-1.5 rounded-full bg-blue" />Updated {clock(d.updated, false, true)} · next in {left} s</> : <>Final · {clock(d.updated, true)}</>}
           </span>
-          <Button variant="pale" size="icon" onClick={onLock} className="lg:hidden" aria-label="Show IN USE note"><Lock /></Button>
         </div>
       </div>
       <nav aria-label="Dashboard" className="flex gap-1 overflow-x-auto px-4 pb-2 lg:hidden">
         {PAGES.map(({ key, label }) => (
           <a key={key} href={`#${key}`} className={cn("t-action rounded-[40px] px-3.5 py-2 text-[14px] whitespace-nowrap", page === key ? "bg-white text-ink shadow-[0_0_3px_rgba(28,28,35,0.09)]" : "text-subdued")}>{label}</a>
         ))}
+        <a href={CHAT_URL} className="t-action rounded-[40px] px-3.5 py-2 text-[14px] whitespace-nowrap text-subdued">Agent chat ↗</a>
       </nav>
     </header>
   )

@@ -1068,12 +1068,12 @@ def build() -> tuple[str, bool]:
     active = next((f"p-{k}" for k, _ in PROJECTS if current and current[0] == k), f"p-{PROJECTS[0][0]}")
 
     page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Autose evaluation</title>
+<title>ReproAgent evaluation</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
 <style>{CSS}</style></head>
 <body data-live="{1 if is_live else 0}" data-active="{active}"><div class="wrap">
-<h1>Autose evaluation <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
+<h1>ReproAgent evaluation <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
 <div class="sub">AI model {MODEL} · settings {PROFILE} · updated {time.strftime('%H:%M:%S')}{" · refreshes every 10 s" if is_live else ""}</div>
 <div class="top">
  <div class="tile"><b>{status_tile}</b><span class="l">run status</span></div>

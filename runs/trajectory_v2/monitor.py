@@ -153,9 +153,9 @@ def build() -> tuple[str, bool]:
     tail = "\n".join(lines[-40:])
     keep = live or not ended
     page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Autose fixer trajectories</title>{'<noscript><meta http-equiv="refresh" content="10"></noscript>' if keep else ''}<style>{CSS}{EXTRA}</style></head>
+<title>ReproAgent fixer trajectories</title>{'<noscript><meta http-equiv="refresh" content="10"></noscript>' if keep else ''}<style>{CSS}{EXTRA}</style></head>
 <body data-live="{1 if keep else 0}" data-active="p-all">{LOCK}<div class="wrap">
-<h1>Autose fixer trajectories <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
+<h1>ReproAgent fixer trajectories <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
 <p class="sub" id="upd">Updated {time.strftime("%H:%M:%S")}{' · <span id="cd">refreshing every 10 s</span>' if keep else ' · run finished, no more refreshing'}</p>
 <p class="sub">The fixing step of the v2 run, done again on the same 41 bugs with the same model (qwen3:14b), rules and
 bug tests, this time recording every one of its 18 turns: what it did and what came of it. Nothing is graded

@@ -38,7 +38,7 @@ RULES = [("none", "Four states only"), ("environment", "+ environment rule"), ("
          ("both", "Both rules (the repair)")]
 
 
-TITLE = "Autose check without repro tests" if NO_REPRO else "Autose check repair"
+TITLE = "ReproAgent check without repro tests" if NO_REPRO else "ReproAgent check repair"
 INTRO = ("Ablation: the same check, old and repaired, with the reproduction tests removed, so only the bug report's own "
          "example lines judge a patch. The gold patch passed only 38% of the kept repro tests, so they may be doing more harm "
          "than good. The project's real hidden tests are the referee. Experiment C (17 patches) runs right after B."

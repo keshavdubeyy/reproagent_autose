@@ -1,6 +1,6 @@
 <div align="center">
 
-# Autose
+# ReproAgent
 
 **Autonomous bug fixing with a local small language model**
 
@@ -14,8 +14,8 @@ model running on your own GPU.
 ![Resolved](https://img.shields.io/badge/resolved-49%2F295%20%2816.6%25%29-2ea44f)
 ![Grading](https://img.shields.io/badge/grading-official%20SWE--bench%20in%20Docker-2496ED?logo=docker&logoColor=white)
 
-[Submission guide](#submission-guide) · [How it works](#how-it-works) · [Results](#results) ·
-[Quick start](#quick-start) · [Demo](#demo) · [Evaluation](#evaluation) · [Limitations](#limitations)
+📄 **[Final report (PDF)](ReproAgent_Report.pdf)** · [Submission guide](#submission-guide) · [How it works](#how-it-works) ·
+[Results](#results) · [Quick start](#quick-start) · [Demo](#demo) · [Evaluation](#evaluation) · [Limitations](#limitations)
 
 </div>
 
@@ -29,7 +29,7 @@ model running on your own GPU.
 
 **The question this project asks:** *how much of a small model's weakness can a well-designed harness make up for?*
 
-Autose answers it with three ideas:
+ReproAgent answers it with three ideas:
 
 | Idea | In practice |
 |---|---|
@@ -59,8 +59,9 @@ Where to find each part of the final submission that the [course brief](docs/cou
 | Evaluation: failures and limitations | [Where bugs are lost](#where-bugs-are-lost), [Limitations](#limitations), [docs/fixer-trajectory-report.md](docs/fixer-trajectory-report.md) | ✅ |
 | Reproducible demonstration on representative tasks | [Demo](#demo): a live demo server and recorded demo sessions | ✅ · 🎬 video *coming soon* |
 | GitHub repository | https://github.com/keshavdubeyy/reproagent_autose | ✅ |
-| Final report (ACM format, at most 8 pages): contribution, design decisions, evidence | [Key design decisions](#key-design-decisions) summarises it here · 📄 report *coming soon* | ⏳ |
-| Disclosure of AI tool use | [Use of AI tools](#use-of-ai-tools) | ⏳ |
+| Final report (ACM format, at most 8 pages): contribution, design decisions, evidence | 📄 [ReproAgent_Report.pdf](ReproAgent_Report.pdf) (8 pages); LaTeX sources in [paper/latex/](paper/latex/); summary in [Key design decisions](#key-design-decisions) | ✅ |
+| Final presentation | [paper/slides.html](paper/slides.html) with [paper/slides.md](paper/slides.md) ([how to open](#final-report-and-presentation)) | ✅ |
+| Disclosure of AI tool use | [Use of AI tools](#use-of-ai-tools) and the report's *Use of AI Tools* section | ✅ |
 
 ---
 
@@ -158,7 +159,7 @@ flowchart LR
         C["developers' fix<br/>gold patch"]:::priv
         D["hidden tests<br/>FAIL_TO_PASS<br/>PASS_TO_PASS"]:::priv
     end
-    PUB --> P["<b>Autose pipeline</b>"]:::step -->|patch.diff| E["<b>Evaluator</b>"]:::eval
+    PUB --> P["<b>ReproAgent pipeline</b>"]:::step -->|patch.diff| E["<b>Evaluator</b>"]:::eval
     PRIV --> E
 
     classDef pub fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#0b1f44
@@ -350,8 +351,10 @@ workspaces/pallets__flask-4045/
 
 ### Live demo: watch one bug get fixed
 
-[runs/demo/demo_server.py](runs/demo/demo_server.py) serves a local web page. You pick a SWE-bench Lite bug, and it
-runs the same steps as the 295-bug run from scratch:
+[runs/demo/demo_server.py](runs/demo/demo_server.py) serves the ReproAgent chat ([chat/](chat/), a React app): you pick a
+SWE-bench Lite bug, send its report, and it runs the same steps as the 295-bug run from scratch. Without Docker (any
+laptop) it replays the saved run of any of the 300 bugs instead. Either way the chat ends with the hidden tests' verdict
+and, when the bug is not fixed, where and why it was lost:
 
 ```mermaid
 flowchart LR
@@ -366,7 +369,8 @@ The agents' and the fixer's tool calls stream onto the page as they happen.
 
 ```bash
 python runs/demo/demo_server.py --port 8770      # on Linux: sg docker -c "..." if Docker needs the group
-# open http://127.0.0.1:8770/#demo
+# open http://127.0.0.1:8770/ (the results dashboard is at /dashboard)
+cd chat && npm ci && npm run build               # only after changing chat/src (chat/dist is committed)
 ```
 
 The server expects the virtual environment at `.venv/`, Docker running, and Ollama serving `qwen3:14b`. Each demo
@@ -432,7 +436,7 @@ Every model is loaded fully onto the GPU ([ADR 0013](docs/adr/0013-all-model-lay
 
 ## Configuration
 
-Autose has no separate config file. Everything is set by command-line flags, the model profiles and a few
+ReproAgent has no separate config file. Everything is set by command-line flags, the model profiles and a few
 environment variables. Every behaviour change is a flag that is off by default, so earlier runs reproduce exactly.
 
 | What | Where | Default |
@@ -521,6 +525,8 @@ autose/
 ├── patch/         4 · fixer loop, edits, self-test, model profiles
 ├── evaluation/    ✓ evaluator-only: official grading and per-layer evaluators
 └── live.py          · optional live event feed for demos
+paper/             final report (LaTeX in paper/latex/, Markdown draft) and the presentation slides
+chat/              the ReproAgent chat used by the live demo (React; chat/dist is committed)
 benchmarks/        public bug reports (code snapshots are built locally)
 runs/              run outputs: scripts, logs, patches, trajectories, grading logs
 results/           evaluation metrics (JSON)
@@ -537,6 +543,9 @@ tests/             unit tests, one folder per package
 
 | Document | Contents |
 |---|---|
+| [**Final report**](ReproAgent_Report.pdf) | **The 8-page ACM paper: contribution, design decisions and evidence** |
+| [Presentation slides](paper/slides.md) | The final-evaluation deck (open it with `python3 paper/serve.py`) |
+| [**Project overview**](docs/project-overview.md) | **The whole story: problem, timeline, what we built and tried, results, lessons** |
 | [Final summary](docs/final-summary.md) | Final setup, what improved, what is still open |
 | [Fixer trajectory report](docs/fixer-trajectory-report.md) | Where the fixer's 18 turns go; how reliable the self-test is |
 | [Self-test repair](docs/check-repair-experiment-1.md) | Repairing the self-test; ablation without reproduction tests |
@@ -562,14 +571,29 @@ The main design choices, why each was made, and the evidence for it. The final r
 | **Every model fully on the GPU** ([ADR 0013](docs/adr/0013-all-model-layers-on-the-gpu.md)) | Ollama's automatic GPU/CPU split made the embedder take days | Run times no longer depend on Ollama's choices |
 | **Official SWE-bench grading, own runner** ([evaluator.py](autose/evaluation/evaluator.py)) | "Resolved" must mean what published SWE-bench numbers mean | Official test specs, log parsers and Docker images |
 
-### Final report
+### Final report and presentation
 
-> 📄 **Final report (ACM format, at most 8 pages):** *coming soon*
+📄 **[ReproAgent_Report.pdf](ReproAgent_Report.pdf)**: *ReproAgent: A Harness That Lets a Local Small Language Model
+Resolve Real GitHub Issues* (ACM format, 8 pages). It argues each decision above with the evidence for it. The LaTeX
+sources are in [paper/latex/](paper/latex/) (`main.tex`, `references.bib`).
+
+The presentation is an HTML deck written in Markdown ([paper/slides.md](paper/slides.md)). It includes an animated
+walkthrough of the recorded sympy__sympy-13480 run and an 11-slide architecture section. To present it:
+
+```bash
+python3 paper/serve.py            # then open http://127.0.0.1:8790/slides.html
+```
+
+The page shows which checkpoints of the course brief each slide covers. It reloads itself when the slides change
+and keeps your place. Keys: ← / → to move, P to play a slide's steps, F for full screen, T for the filmstrip, H for the checklist panel.
 
 ### Use of AI tools
 
-AI coding assistants were used during development. As the course requires, the tools, prompts, outputs and how
-they were verified will be documented here: *coming soon*.
+We used **Claude Code**, Anthropic's agentic coding tool, running Claude Opus 5.5. No other AI assistant was used.
+Of the 163 commits on all branches of the repository, 124 (6–29 November 2026) carry its `Co-Authored-By` trailer,
+and every one of them was committed by a team member. The report's *Use of AI Tools* section breaks these commits
+down by part of the repository. The small language models inside the pipeline (`qwen3`, `nomic-embed-text`) are the
+system under study, not development assistants.
 
 ---
 

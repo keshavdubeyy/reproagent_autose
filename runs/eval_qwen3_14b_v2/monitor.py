@@ -166,9 +166,9 @@ def build() -> tuple[str, bool]:
     steps = "".join(f'<div class="tile"><b>{esc(n)}</b><p>{esc(d)}</p></div>' for _, n, d in STEPS)
     pct = 100 * len(done) / len(ids)
     page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Autose fix-rules experiment</title>{'<noscript><meta http-equiv="refresh" content="10"></noscript>' if live or not ended else ''}<style>{CSS}{EXTRA}</style></head>
+<title>ReproAgent fix-rules experiment</title>{'<noscript><meta http-equiv="refresh" content="10"></noscript>' if live or not ended else ''}<style>{CSS}{EXTRA}</style></head>
 <body data-live="{1 if live or not ended else 0}" data-active="p-un">{LOCK}<div class="wrap">
-<h1>Autose fix-rules experiment <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
+<h1>ReproAgent fix-rules experiment <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
 <p class="sub" id="upd">Updated {time.strftime("%H:%M:%S")}{' · <span id="cd">refreshing every 10 s</span>' if live or not ended else ' · run finished, no more refreshing'}</p>
 <p class="sub">The 41 bugs where the earlier run changed the right code but the change was wrong, run again with
 stricter rules for the fixing step. Same AI model (qwen3:14b), same number of turns; the earlier results are kept as they were.</p>

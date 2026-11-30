@@ -193,9 +193,9 @@ def build() -> tuple[str, bool]:
     gpu, models = gpu_info()
     keep = live
     page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Autose strict tests</title>{'<noscript><meta http-equiv="refresh" content="10"></noscript>' if keep else ''}<style>{CSS}{EXTRA}</style></head>
+<title>ReproAgent strict tests</title>{'<noscript><meta http-equiv="refresh" content="10"></noscript>' if keep else ''}<style>{CSS}{EXTRA}</style></head>
 <body data-live="{1 if keep else 0}" data-active="p-s">{LOCK}<div class="wrap">
-<h1>Autose strict tests <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
+<h1>ReproAgent strict tests <button class="relock" id="relock" type="button">Show IN USE note</button></h1>
 <p class="sub" id="upd">Updated {time.strftime("%H:%M:%S")}{' · <span id="cd">refreshing every 10 s</span>' if keep else ' · no more refreshing'}</p>
 <p class="q">Goal: give the fixer a working self-test on the bugs where it now works blind ("can't tell"). The model writes
 new tests that use only values the bug report states, show their values when they fail, and must fail the way the report

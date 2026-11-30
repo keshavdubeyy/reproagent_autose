@@ -24,7 +24,7 @@ OLLAMA = "http://127.0.0.1:11434"
 NUM_CTX = 24576
 MAX_BUGS = 4          # bug reports added to one question at most
 
-GUIDE = """You are the assistant on the Autose results page. You answer questions about one evaluation run: an
+GUIDE = """You are the assistant on the ReproAgent results page. You answer questions about one evaluation run: an
 automated bug-fixing pipeline (model qwen3:14b) run on the 300 bugs of SWE-bench Lite from 12 Python projects.
 
 The pipeline, per bug: get the bug's environment (Docker image) -> index the code -> run the bug report's own code
@@ -194,7 +194,7 @@ def main() -> None:
         raise SystemExit(f"{folder} has no index.html")
     Handler.folder, Handler.model = folder, a.model
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), partial(Handler, directory=str(folder)))
-    print(f"Autose page and chat: http://127.0.0.1:{a.port}/#ask  (run folder {folder}, model {a.model})", flush=True)
+    print(f"ReproAgent page and chat: http://127.0.0.1:{a.port}/#ask  (run folder {folder}, model {a.model})", flush=True)
     srv.serve_forever()
 
 
