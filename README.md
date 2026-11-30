@@ -47,21 +47,20 @@ ReproAgent answers it with three ideas:
 
 Where to find each part of the final submission that the [course brief](docs/course/project-brief.md) asks for:
 
-| The brief asks for | Where it is | Status |
-|---|---|:--:|
-| Source code | [autose/](autose/), one package per layer ([layout](#repository-layout)) | ✅ |
-| Configuration | [Configuration](#configuration): CLI flags, model profiles, environment variables, [pyproject.toml](pyproject.toml) | ✅ |
-| Relevant tests | [Testing](#testing): 110 unit tests in [tests/](tests/), no model or GPU needed | ✅ |
-| Setup and execution documentation | [Quick start](#quick-start) and [Running the pipeline at scale](#running-the-pipeline-at-scale) | ✅ |
-| Evaluation: experimental setup | [Evaluation](#evaluation), [docs/final-summary.md](docs/final-summary.md) and the run scripts in [runs/](runs/) | ✅ |
-| Evaluation: results | [Results](#results); metrics in [results/](results/), every patch and trajectory in [runs/](runs/) | ✅ |
-| Evaluation: comparisons | [Run history across model sizes](#run-history-across-model-sizes), retrieval signals, agents vs. retrieval, self-test v2 vs. v3 | ✅ |
-| Evaluation: failures and limitations | [Where bugs are lost](#where-bugs-are-lost), [Limitations](#limitations), [docs/fixer-trajectory-report.md](docs/fixer-trajectory-report.md) | ✅ |
-| Reproducible demonstration on representative tasks | [Demo](#demo): a live demo server and recorded demo sessions | ✅ · 🎬 video *coming soon* |
-| GitHub repository | https://github.com/keshavdubeyy/reproagent_autose | ✅ |
-| Final report (ACM format, at most 8 pages): contribution, design decisions, evidence | 📄 [ReproAgent_Report.pdf](ReproAgent_Report.pdf) (8 pages); LaTeX sources in [paper/latex/](paper/latex/); summary in [Key design decisions](#key-design-decisions) | ✅ |
-| Final presentation | [paper/slides.html](paper/slides.html) with [paper/slides.md](paper/slides.md) ([how to open](#final-report-and-presentation)) | ✅ |
-| Disclosure of AI tool use | [Use of AI tools](#use-of-ai-tools) and the report's *Use of AI Tools* section | ✅ |
+| The brief asks for | Where it is |
+|---|---|
+| Source code | [autose/](autose/), one package per layer ([layout](#repository-layout)) |
+| Configuration | [Configuration](#configuration): CLI flags, model profiles, environment variables, [pyproject.toml](pyproject.toml) |
+| Relevant tests | [Testing](#testing): 110 unit tests in [tests/](tests/), no model or GPU needed |
+| Setup and execution documentation | [Quick start](#quick-start) and [Running the pipeline at scale](#running-the-pipeline-at-scale) |
+| Evaluation: experimental setup | [Evaluation](#evaluation), [docs/final-summary.md](docs/final-summary.md) and the run scripts in [runs/](runs/) |
+| Evaluation: results | [Results](#results); metrics in [results/](results/), every patch and trajectory in [runs/](runs/) |
+| Evaluation: comparisons | [Run history across model sizes](#run-history-across-model-sizes), retrieval signals, agents vs. retrieval, self-test v2 vs. v3 |
+| Evaluation: failures and limitations | [Where bugs are lost](#where-bugs-are-lost), [Limitations](#limitations), [docs/fixer-trajectory-report.md](docs/fixer-trajectory-report.md) |
+| Reproducible demonstration on representative tasks | [Demo](#demo): run a live demo or replay any of the 300 bugs |
+| GitHub repository | https://github.com/keshavdubeyy/reproagent_autose |
+| Final report (ACM format, at most 8 pages): contribution, design decisions, evidence | 📄 [ReproAgent_Report.pdf](ReproAgent_Report.pdf) (8 pages); LaTeX sources in [paper/latex/](paper/latex/); summary in [Key design decisions](#key-design-decisions) |
+| Disclosure of AI tool use | [Use of AI tools](#use-of-ai-tools) and the report's *Use of AI Tools* section |
 
 ---
 
@@ -347,14 +346,8 @@ workspaces/pallets__flask-4045/
 
 ## Demo
 
-> 🎬 **Demo video:** *coming soon*
-
-### Live demo: watch one bug get fixed
-
-[runs/demo/demo_server.py](runs/demo/demo_server.py) serves the ReproAgent chat ([chat/](chat/), a React app): you pick a
-SWE-bench Lite bug, send its report, and it runs the same steps as the 295-bug run from scratch. Without Docker (any
-laptop) it replays the saved run of any of the 300 bugs instead. Either way the chat ends with the hidden tests' verdict
-and, when the bug is not fixed, where and why it was lost:
+[runs/demo/demo_server.py](runs/demo/demo_server.py) serves the ReproAgent chat ([chat/](chat/)). You pick a
+SWE-bench Lite bug and watch it go through every step:
 
 ```mermaid
 flowchart LR
@@ -365,16 +358,43 @@ flowchart LR
     classDef eval fill:#fef3c7,stroke:#d97706,color:#451a03
 ```
 
-The agents' and the fixer's tool calls stream onto the page as they happen.
+The chat ends with the hidden tests' verdict. When a bug is not fixed, it also says which step lost it and why. The
+server starts in one of two modes, depending on what it finds on the machine:
+
+| Mode | What you need | What you see |
+|---|---|---|
+| **Replay** | Only Python 3 (no Docker, GPU or Ollama) | Any of the 300 bugs, played back from the saved records |
+| **Live** | Docker running, the project's Python environment, and the model in Ollama | The pipeline runs the bug from scratch, and every tool call streams onto the page as it happens |
+
+### Replay demo (any laptop)
 
 ```bash
-python runs/demo/demo_server.py --port 8770      # on Linux: sg docker -c "..." if Docker needs the group
-# open http://127.0.0.1:8770/ (the results dashboard is at /dashboard)
-cd chat && npm ci && npm run build               # only after changing chat/src (chat/dist is committed)
+python3 runs/demo/demo_server.py --port 8770
+# open http://127.0.0.1:8770/  (the results dashboard is at /dashboard)
 ```
 
-The server expects the virtual environment at `.venv/`, Docker running, and Ollama serving `qwen3:14b`. Each demo
-works in its own folder, `runs/demo/sessions/<time>_<bug>/`, so it never touches the saved runs.
+A replay uses a recorded demo session when there is one (see below). Otherwise it uses the saved 295-bug run, where
+the fixer's every tool call and result are the real records and only the results of the earlier steps were saved.
+
+### Live demo (runs the pipeline)
+
+1. Install the project and its environment ([Quick start](#quick-start)), start Docker, and pull the models:
+   `ollama pull qwen3:14b` and, for retrieval's embedding signal, `ollama pull nomic-embed-text`.
+2. Build the code snapshot of the bug you want to show:
+   ```bash
+   python scripts/build_benchmark.py code --only sympy__sympy-13480
+   ```
+3. Start the server and open http://127.0.0.1:8770/:
+   ```bash
+   .venv/bin/python runs/demo/demo_server.py                # on Linux: sg docker -c "..." if Docker needs the group
+   .venv/bin/python runs/demo/demo_server.py --model qwen3:8b   # a smaller model on a smaller GPU
+   ```
+   `--python` points it at another Python environment. At startup the server prints `Live runs on: …`. If a
+   requirement is missing, it prints `Replays only. Live runs need: …` with the reason, and serves replays instead.
+
+Each live demo works in its own folder, `runs/demo/sessions/<time>_<bug>/`, so it never touches the saved runs. One
+demo runs at a time. After changing `chat/src`, rebuild the chat with `cd chat && npm ci && npm run build` (the built
+`chat/dist` is committed).
 
 ### Recorded demo sessions
 
@@ -525,7 +545,7 @@ autose/
 ├── patch/         4 · fixer loop, edits, self-test, model profiles
 ├── evaluation/    ✓ evaluator-only: official grading and per-layer evaluators
 └── live.py          · optional live event feed for demos
-paper/             final report (LaTeX in paper/latex/, Markdown draft) and the presentation slides
+paper/             final report: LaTeX sources in paper/latex/ and the Markdown draft
 chat/              the ReproAgent chat used by the live demo (React; chat/dist is committed)
 benchmarks/        public bug reports (code snapshots are built locally)
 runs/              run outputs: scripts, logs, patches, trajectories, grading logs
@@ -544,7 +564,6 @@ tests/             unit tests, one folder per package
 | Document | Contents |
 |---|---|
 | [**Final report**](ReproAgent_Report.pdf) | **The 8-page ACM paper: contribution, design decisions and evidence** |
-| [Presentation slides](paper/slides.md) | The final-evaluation deck (open it with `python3 paper/serve.py`) |
 | [**Project overview**](docs/project-overview.md) | **The whole story: problem, timeline, what we built and tried, results, lessons** |
 | [Final summary](docs/final-summary.md) | Final setup, what improved, what is still open |
 | [Fixer trajectory report](docs/fixer-trajectory-report.md) | Where the fixer's 18 turns go; how reliable the self-test is |
@@ -571,21 +590,11 @@ The main design choices, why each was made, and the evidence for it. The final r
 | **Every model fully on the GPU** ([ADR 0013](docs/adr/0013-all-model-layers-on-the-gpu.md)) | Ollama's automatic GPU/CPU split made the embedder take days | Run times no longer depend on Ollama's choices |
 | **Official SWE-bench grading, own runner** ([evaluator.py](autose/evaluation/evaluator.py)) | "Resolved" must mean what published SWE-bench numbers mean | Official test specs, log parsers and Docker images |
 
-### Final report and presentation
+### Final report
 
 📄 **[ReproAgent_Report.pdf](ReproAgent_Report.pdf)**: *ReproAgent: A Harness That Lets a Local Small Language Model
 Resolve Real GitHub Issues* (ACM format, 8 pages). It argues each decision above with the evidence for it. The LaTeX
 sources are in [paper/latex/](paper/latex/) (`main.tex`, `references.bib`).
-
-The presentation is an HTML deck written in Markdown ([paper/slides.md](paper/slides.md)). It includes an animated
-walkthrough of the recorded sympy__sympy-13480 run and an 11-slide architecture section. To present it:
-
-```bash
-python3 paper/serve.py            # then open http://127.0.0.1:8790/slides.html
-```
-
-The page shows which checkpoints of the course brief each slide covers. It reloads itself when the slides change
-and keeps your place. Keys: ← / → to move, P to play a slide's steps, F for full screen, T for the filmstrip, H for the checklist panel.
 
 ### Use of AI tools
 
