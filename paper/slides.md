@@ -51,19 +51,12 @@ Notes: Recorded demo session 20261129-093452. Click the trace (or press P) and t
 brief: problem
 report: I
 
-# Why it is hard: how small models fail
+<div class="eyebrow">Why small models struggle</div>
+<h1>Four ways a small model goes wrong on a real bug</h1>
+<div class="fm"><div class="fm-c"><svg class="fi" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M8 14h5"/><path d="M15 12l3 2-3 2"/></svg><h3>It can only read a little at a time</h3><p class="fm-w">Its memory is short. When a prompt is too long, the oldest part is silently dropped, so it may never see the bug report.</p><p class="fm-f"><span>Our answer</span>The harness shows it only the few functions that matter.</p></div><div class="fm-c"><svg class="fi" viewBox="0 0 24 24"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><h3>It loses track</h3><p class="fm-w">In a long session it starts going in circles: reading the same code again and re-running the same check.</p><p class="fm-f"><span>Our answer</span>Work is split into short steps, each with its own step limit.</p></div><div class="fm-c"><svg class="fi" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><h3>It is overconfident</h3><p class="fm-w">It says &ldquo;fixed&rdquo; and hands in the patch without any proof that the bug is gone.</p><p class="fm-f"><span>Our answer</span>A fix is only accepted after a test shows it works.</p></div><div class="fm-c"><svg class="fi" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><h3>It changes too much</h3><p class="fm-w">Asked to fix a single line, it rewrites the whole function and breaks things that worked.</p><p class="fm-f"><span>Our answer</span>Large rewrites are refused unless the model explains why.</p></div></div>
+<div class="fm-b"><b>And the safety net had a hole.</b> The fixer&rsquo;s own test, the one meant to catch bad fixes, usually could not even recognise the developers&rsquo; real fix as correct. So we had to repair the checker too.</div>
 
-Observed with `qwen3` in Ollama on our runs:
-
-| Failure mode | Evidence |
-| --- | --- |
-| **Short context** | 8K–16K window; Ollama silently drops the start of longer prompts. 35 of 295 bugs needed a prompt shortened |
-| **Losing track** | 43% of the fixer's 678 tool calls produced nothing new (41 bugs) |
-| **Overconfidence** | 38 of 41 wrong fixes in the right function were submitted without a passing check |
-| **Oversized edits** | asked to change one line, the model rewrites much of the function |
-
-And the check that rules would rely on was wrong: the fixer's self-test confirmed the **developers' own fixes on only 8 of 41 bugs**.
-
+Notes: The evidence behind each card, all from our qwen3 runs in Ollama. Short context: an 8K to 16K window, and Ollama silently drops the start of longer prompts; 35 of 295 bugs needed a prompt shortened. Losing track: 43% of the fixer's 678 tool calls on the 41 hard bugs produced nothing new. Overconfidence: 38 of 41 wrong fixes in the right function were submitted without a passing check. Changing too much: asked to change one line, the model often rewrote much of the function. The safety net: the original self-test confirmed the developers' own fix on only 8 of 41 bugs. Each "our answer" is a harness rule we describe later: only located code is shown, checkpoints with budgets, submit refused until the check confirms, and proportionate edits.
 ---
 brief: existing, contribution
 report: II

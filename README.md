@@ -570,25 +570,27 @@ tests/             unit tests, one folder per package
 | [Self-test repair](docs/check-repair-experiment-1.md) | Repairing the self-test; ablation without reproduction tests |
 | [Fixer v3 run](docs/fixer-v3-step1.md) | The v3 fixer against v2 |
 | [Strict tests](docs/strict-tests-step2.md) | Strict reproduction tests, stopped at the gate |
-| [ADRs](docs/adr/) | Architecture decision records |
+| [ADRs](docs/adr/README.md) | Architecture decision records (`0013`–`0022`) |
 | [Course brief](docs/course/project-brief.md) | The project brief |
 
 ---
 
 ## Key design decisions
 
-The main design choices, why each was made, and the evidence for it. The final report argues each one in full.
+The main design choices, why each was made, and the evidence for it. The final report argues each one in full, and [docs/adr/](docs/adr/README.md) holds the full ADR set.
 
 | Decision | Why | Evidence |
 |---|---|---|
-| **The harness drives Layer 3's checkpoints**, not a free-running agent | A 4B model in an 8K context cannot keep a 100-step loop on track | The agents find the right function for 60.5% of bugs, against 21.0% for retrieval's top hit |
-| **Execution traces as evidence** | Running the report's example doesn't depend on how the report is worded | A fixed function ran for 72.6% of traced bugs |
-| **Fuse four retrieval signals** | No single signal is reliable on its own | Fused hit@10 is 51.9%; the signals range from 8.6% to 50.6% |
+| **Four-layer decoupled pipeline** ([ADR 0017](docs/adr/0017-four-layer-pipeline-with-json-workspaces.md)) | Rebuilding from v1 into JSON-coupled layers makes every stage independently testable and resumable | Each layer has its own evaluator and `--skip-existing` reuse |
+| **The harness drives Layer 3's checkpoints**, not a free-running agent ([ADR 0021](docs/adr/0021-harness-driven-checkpoints-and-context-guards.md)) | A 4B model in an 8K context cannot keep a 100-step loop on track | The agents find the right function for 60.5% of bugs, against 21.0% for retrieval's top hit |
+| **Execution traces as evidence** ([ADR 0020](docs/adr/0020-sandboxed-execution-traces.md)) | Running the report's example doesn't depend on how the report is worded | A fixed function ran for 72.6% of traced bugs |
+| **Fuse four retrieval signals** ([ADR 0019](docs/adr/0019-ast-index-and-four-signal-retrieval-fusion.md)) | No single signal is reliable on its own | Fused hit@10 is 51.9%; the signals range from 8.6% to 50.6% |
+| **Size-tiered fixer profiles & tool loop** ([ADR 0022](docs/adr/0022-size-tiered-fixer-profiles-and-tool-calling-loop.md)) | Candidate voting lost 4 of 10 fixes found by generation; tool calls let 14B iterate with feedback | Tool-calling `slm14` resolved 49/295 bugs (16.6%) |
 | **Enforce the fixer's rules** ([ADR 0014](docs/adr/0014-enforce-the-fixing-invariants.md)) | 38 of 41 wrong fixes were submitted unverified | Wrong hand-ins fell from 3 to 1 on the 41 hard bugs |
-| **Four-state verdict** ([report](docs/check-repair-experiment-1.md)) | The binary check rejected correct fixes it couldn't judge | Self-test precision rose from 45% to 75%, recall from 38% to 69% |
-| **No model-written reproduction tests** ([report](docs/strict-tests-step2.md)) | They made the self-test worse, and strict ones rejected correct fixes | Ablation in [docs/check-repair-experiment-1.md](docs/check-repair-experiment-1.md) |
+| **Four-state verdict** ([ADR 0015](docs/adr/0015-four-state-verdict-and-self-test-exclusions.md), [report](docs/check-repair-experiment-1.md)) | The binary check rejected correct fixes it couldn't judge | Self-test precision rose from 45% to 75%, recall from 38% to 69% |
+| **No model-written reproduction tests** ([ADR 0016](docs/adr/0016-disable-model-written-reproduction-tests.md), [report](docs/strict-tests-step2.md)) | They made the self-test worse, and strict ones rejected correct fixes | Ablation in [docs/check-repair-experiment-1.md](docs/check-repair-experiment-1.md) |
 | **Every model fully on the GPU** ([ADR 0013](docs/adr/0013-all-model-layers-on-the-gpu.md)) | Ollama's automatic GPU/CPU split made the embedder take days | Run times no longer depend on Ollama's choices |
-| **Official SWE-bench grading, own runner** ([evaluator.py](autose/evaluation/evaluator.py)) | "Resolved" must mean what published SWE-bench numbers mean | Official test specs, log parsers and Docker images |
+| **Leak-free split & official Docker grading** ([ADR 0018](docs/adr/0018-leak-free-evaluation-and-official-docker-grading.md), [evaluator.py](autose/evaluation/evaluator.py)) | "Resolved" must mean what published SWE-bench numbers mean | 295 validated bugs; official test specs, log parsers and Docker images |
 
 ### Final report
 
